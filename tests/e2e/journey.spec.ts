@@ -40,6 +40,8 @@ test("cadastro, questionário completo, resultado, primeira lição com XP sem d
   await page.waitForURL(/\/questionario\/resultado/);
   await expect(page.getByRole("heading", { name: "O que suas respostas indicam" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Síntese" }).getByText(/Suas respostas ficam mais próximas de|Nenhuma corrente de referência ficou próxima/)).toBeVisible();
+  // The method in four drawn steps, from answers to proximity.
+  await expect(page.getByRole("region", { name: "Como os escores são calculados" }).getByRole("listitem").filter({ hasText: "A média dá a proximidade" })).toBeVisible();
   // Reference currents: a card opens the comparison by dimension and leads to the current's module; the lens compares all currents in one dimension.
   const currents = page.getByRole("region", { name: "Correntes de referência" });
   await currents.getByRole("button", { expanded: false }).first().click();

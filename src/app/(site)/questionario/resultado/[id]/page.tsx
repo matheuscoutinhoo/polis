@@ -31,6 +31,7 @@ export default async function PastResultPage({ params }: { params: Promise<{ id:
   const sections = [
     { id: "sintese", label: "Síntese" },
     ...(comparable ? [{ id: "mais-proximas", label: result.closest.length ? "Mais próximas" : "Menos distantes" }] : []),
+    { id: "calculo", label: "Como calculamos" },
     { id: "dimensoes", label: "Dimensões" },
     ...(result.affinityStatus === "OK" ? [{ id: "correntes", label: "Todas as correntes" }] : []),
   ];

@@ -38,6 +38,7 @@ export default async function ResultPage() {
   const sections = [
     { id: "sintese", label: "Síntese" },
     ...(comparable ? [{ id: "mais-proximas", label: result.closest.length ? "Mais próximas" : "Menos distantes" }] : []),
+    { id: "calculo", label: "Como calculamos" },
     { id: "dimensoes", label: "Dimensões" },
     ...(result.affinityStatus === "OK" ? [{ id: "correntes", label: "Todas as correntes" }] : []),
     { id: "trilha", label: "Sua trilha" },

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { AffinityExplorer, type ExplorerCurrent, type ExplorerDimension } from "@/components/questionnaire/affinity-explorer";
 import { BAND_LABEL, DimensionScale, LEVEL_LABEL, joinList, leanText } from "@/components/questionnaire/result-components";
-import { DIMENSION_ICON, ProximityRing, proximityPoints } from "@/components/questionnaire/result-visuals";
+import { DimensionMatch, ProximityRing, proximityPoints, type MatchRow } from "@/components/questionnaire/result-visuals";
+import { ScoreMethod } from "@/components/questionnaire/score-method";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { cn, formatDecimal, plural } from "@/lib/format";
 import { DIMENSION_BY_KEY } from "@/modules/diagnostic/dimensions";
@@ -112,12 +113,26 @@ function rankLabel(affinity: AffinityResult, close: boolean) {
   return close ? `${affinity.rank}ª mais próxima` : `${affinity.rank}ª menos distante`;
 }
 
-/** A highlighted current: proximity ring, where the answers fall in each dimension, progress in its module and where to study it. */
+/** A highlighted current: proximity ring, how the answers compare in each dimension, progress in its module and where to study it. */
 function HighlightCard({ affinity, progress, close, wide }: { affinity: AffinityResult; progress?: { done: number; total: number }; close: boolean; wide: boolean }) {
   const profile = PROFILE_BY_KEY[affinity.key];
   const points = proximityPoints(affinity.index ?? 0);
-  const inside = affinity.dimensions.filter((d) => d.distance === 0).length;
   const rank = rankLabel(affinity, close);
+  const rows: MatchRow[] = affinity.dimensions.map((compared) => {
+    const dimension = DIMENSION_BY_KEY[compared.key];
+    return {
+      key: compared.key,
+      label: dimension.shortTitle,
+      negativeShort: dimension.negativeShort,
+      positiveShort: dimension.positiveShort,
+      userScore: compared.userScore,
+      min: compared.min,
+      max: compared.max,
+      distance: compared.distance,
+      proximity: compared.proximity,
+      inference: profile.ranges[compared.key]?.support === "EDITORIAL_INFERENCE",
+    };
+  });
   return (
     <article
       aria-labelledby={`destaque-${affinity.key}`}
@@ -149,27 +164,14 @@ function HighlightCard({ affinity, progress, close, wide }: { affinity: Affinity
           {profile.name}
         </h3>
         <p className="mt-2 max-w-2xl text-body text-ink">{profile.summary}</p>
-        <p className="mt-4 text-label font-semibold uppercase tracking-wider text-ink-soft">
-          Dentro da faixa em {inside} de {affinity.dimensions.length} dimensões comparadas
-        </p>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {affinity.dimensions.map((compared) => {
-            const dimension = DIMENSION_BY_KEY[compared.key];
-            const within = compared.distance === 0;
-            return (
-              <li key={compared.key} className={cn("inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1.5 text-meta", within ? "bg-surface text-ink" : "bg-surface/60 text-ink-soft")}>
-                <span
-                  aria-hidden="true"
-                  className={cn("inline-flex h-6 w-6 flex-none items-center justify-center rounded-full", within ? "bg-action text-white" : "bg-surface text-control")}
-                >
-                  <Icon name={within ? "check" : DIMENSION_ICON[compared.key]} size={13} />
-                </span>
-                <span className="font-semibold">{dimension.shortTitle}</span>
-                <span>{within ? "dentro" : `a ${formatDecimal(compared.distance, 2)}`}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <DimensionMatch
+          className="mt-5 max-w-2xl bg-surface/85"
+          name={profile.name}
+          rows={rows}
+          points={points}
+          pointsPerTenth={Math.round(10 / PROXIMITY_ZERO_DISTANCE)}
+          limited={affinity.limited}
+        />
         {progress && progress.total > 0 ? (
           <div className="mt-5 max-w-md">
             <p className="text-meta text-ink">
@@ -296,6 +298,8 @@ export function ResultReport({ result, progress }: { result: QuestionnaireResult
       </section>
 
       <ClosestCurrents result={result} progress={progress} />
+
+      <ScoreMethod />
 
       <section aria-labelledby="dimensoes" className="mt-12 scroll-mt-24">
         <h2 id="dimensoes" className="text-h2 font-semibold">

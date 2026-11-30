@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { cn, formatDecimal } from "@/lib/format";
+import { cn } from "@/lib/format";
 import type { DimensionKey } from "@/modules/diagnostic/dimensions";
-import { DIMENSION_ICON, ProximityDots, ProximityRing, RangeTrack, scalePosition, signedScore } from "./result-visuals";
+import { DIMENSION_ICON, DimensionMatch, ProximityDots, ProximityRing, RangeTrack, scalePosition, signedScore, type MatchRow } from "./result-visuals";
 
 export type ExplorerDimension = {
   key: DimensionKey;
@@ -154,11 +154,6 @@ function CurrentCards({ currents, dimensions, pointsPerTenth }: { currents: Expl
   );
 }
 
-function distanceText(distance: number | null) {
-  if (distance === null) return "sem respostas suficientes";
-  return distance === 0 ? "dentro da faixa" : `a ${formatDecimal(distance, 2)} da faixa`;
-}
-
 function CurrentDetail({
   current,
   byKey,
@@ -168,11 +163,28 @@ function CurrentDetail({
   byKey: Map<DimensionKey, ExplorerDimension>;
   pointsPerTenth: number;
 }) {
+  const rows: MatchRow[] = current.ranges.flatMap((range) => {
+    const dimension = byKey.get(range.key);
+    if (!dimension) return [];
+    return [
+      {
+        key: range.key,
+        label: dimension.shortTitle,
+        negativeShort: dimension.negativeShort,
+        positiveShort: dimension.positiveShort,
+        userScore: range.distance !== null ? dimension.userScore : null,
+        min: range.min,
+        max: range.max,
+        distance: range.distance,
+        proximity: range.proximity,
+        inference: range.inference,
+      },
+    ];
+  });
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div>
         <p className="text-body text-ink">{current.summary}</p>
-        {current.limited ? <p className="mt-2 text-meta text-ink-soft">Comparação limitada: a corrente tem faixa definida em poucas dimensões.</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href={current.moduleHref} className="btn btn-primary">
             <Icon name="book" size={18} /> Estudar {current.name}
@@ -181,53 +193,11 @@ function CurrentDetail({
             <Icon name="document" size={18} /> Faixas e fontes
           </Link>
         </div>
-        <p className="mt-4 text-meta text-ink-soft">
-          Em cada dimensão, a proximidade é 100 quando o seu escore está dentro da faixa da corrente e cai {pointsPerTenth} pontos a cada 0,1 de distância. A
-          proximidade com a corrente é a média das dimensões comparadas. Não é probabilidade nem medida de precisão.
-        </p>
       </div>
-      <ul className="flex flex-col gap-4" aria-label={`Comparação com ${current.name} por dimensão`}>
-        {current.ranges.map((range) => {
-          const dimension = byKey.get(range.key);
-          if (!dimension) return null;
-          const compared = range.distance !== null;
-          return (
-            <li key={range.key}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-meta">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                  <Icon name={DIMENSION_ICON[range.key]} size={15} className="text-action" />
-                  {dimension.shortTitle}
-                </span>
-                <span className={cn(range.distance === 0 ? "font-semibold text-action" : "text-ink-soft")}>
-                  {distanceText(range.distance)}
-                  {compared && range.proximity !== null ? <span className="tabular-nums"> · {Math.round(range.proximity * 100)}</span> : null}
-                </span>
-              </div>
-              <RangeTrack
-                className="mt-2"
-                score={compared ? dimension.userScore : null}
-                min={range.min}
-                max={range.max}
-                inside={range.distance === 0}
-                inference={range.inference}
-              />
-              <div className="mt-1 flex justify-between gap-3 text-label text-ink-soft" aria-hidden="true">
-                <span>{dimension.negativeShort}</span>
-                <span>{dimension.positiveShort}</span>
-              </div>
-              <p className="sr-only">
-                {compared && dimension.userScore !== null ? `Seu escore ${signedScore(dimension.userScore)}; ` : "Dimensão fora da comparação; "}
-                faixa da corrente de {signedScore(range.min)} a {signedScore(range.max)}.
-              </p>
-              {range.inference ? <p className="mt-1 text-label text-ink-soft">Faixa baseada em inferência editorial explicitada.</p> : null}
-            </li>
-          );
-        })}
-      </ul>
+      <DimensionMatch className="bg-paper" name={current.name} rows={rows} points={current.points} pointsPerTenth={pointsPerTenth} limited={current.limited} />
     </div>
   );
 }
-
 function DimensionLens({ currents, dimensions }: { currents: ExplorerCurrent[]; dimensions: ExplorerDimension[] }) {
   const [selected, setSelected] = useState<DimensionKey>(() => (dimensions.find((d) => d.userScore !== null) ?? dimensions[0]).key);
   const titleId = useId();
