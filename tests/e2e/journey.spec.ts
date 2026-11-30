@@ -40,6 +40,12 @@ test("cadastro, questionário completo, resultado, primeira lição com XP sem d
   await page.waitForURL(/\/questionario\/resultado/);
   await expect(page.getByRole("heading", { name: "O que suas respostas indicam" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Síntese" }).getByText(/Suas respostas ficam mais próximas de|Nenhuma corrente de referência ficou próxima/)).toBeVisible();
+  // Reference currents: a card opens the comparison by dimension and leads to the current's module; the lens compares all currents in one dimension.
+  const currents = page.getByRole("region", { name: "Correntes de referência" });
+  await currents.getByRole("button", { expanded: false }).first().click();
+  await expect(currents.getByRole("link", { name: /^Estudar / })).toBeVisible();
+  await currents.getByRole("button", { name: "Por dimensão" }).click();
+  await expect(currents.getByRole("group", { name: "Dimensão comparada" })).toBeVisible();
   // The path is drawn as a flow of modules, starting with the common foundations.
   const foundations = page.getByRole("list", { name: "Fundamentos em comum" });
   await expect(foundations.getByRole("link").first()).toContainText(MODULES[0].title);

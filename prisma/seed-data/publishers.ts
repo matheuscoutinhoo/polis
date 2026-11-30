@@ -31,8 +31,8 @@ export type SeedSource = {
 
 export const ACCESSED_ON = "2026-11-21";
 
-/** Date of the editorial revision that split the currents into their own modules. */
-export const REVISED_ON = "2026-11-25";
+/** Date of the editorial revision that split each module's concepts into more, deeper lessons (and rechecked the cited excerpts in the full texts). */
+export const DEEPENED_ON = "2026-11-30";
 
 export const REUSE = {
   officialAct:

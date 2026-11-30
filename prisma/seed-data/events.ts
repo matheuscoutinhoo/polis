@@ -24,7 +24,7 @@ export const EVENTS: SeedEvent[] = [
       },
       {
         module: "como-o-brasil-se-organiza",
-        lesson: "os-tres-poderes",
+        lesson: "poder-judiciario",
         relation: "O caso mostra o Judiciário — STF e Justiça Eleitoral — atuando no dia da eleição e os limites de cada órgão.",
       },
       {
@@ -127,7 +127,7 @@ export const EVENTS: SeedEvent[] = [
         {
           term: "Reclamação e decisão liminar",
           relation: "A Reclamação 101673 foi levada ao STF com a alegação de desrespeito a uma decisão anterior do tribunal, tomada na arguição de descumprimento de preceito fundamental (ADPF) 1013, segundo a qual o poder público deve oferecer transporte coletivo gratuito em dias de eleição. A liminar é uma decisão provisória, tomada antes do julgamento final do caso.",
-          lessonRef: "como-o-brasil-se-organiza/os-tres-poderes",
+          lessonRef: "como-o-brasil-se-organiza/poder-judiciario",
           sources: ["stf-prorrogacao-votacao"],
         },
         {
@@ -249,6 +249,11 @@ export const EVENTS: SeedEvent[] = [
       "cf88-art145",
     ],
     lessons: [
+      {
+        module: "economia-no-debate-publico",
+        lesson: "capacidade-contributiva-e-progressividade",
+        relation: "A lição explica a capacidade contributiva e a progressividade dos impostos e acompanha a Lei 15.270/2025 como caso real.",
+      },
       {
         module: "economia-no-debate-publico",
         lesson: "orcamento-tributos-e-divida",
@@ -390,19 +395,19 @@ export const EVENTS: SeedEvent[] = [
         {
           term: "Tributação progressiva",
           relation: "Ideia de que a parcela da renda paga em imposto aumenta conforme a renda aumenta; a Constituição prevê que os impostos sejam graduados, sempre que possível, segundo a capacidade econômica do contribuinte. O relator no Senado resumiu a proposta como “quem tem menos, paga menos; quem tem mais, paga mais”: a lei reduz o imposto das rendas menores e cria uma alíquota mínima que cresce de 0% a 10% entre R$ 600 mil e R$ 1,2 milhão de renda anual.",
-          lessonRef: "economia-no-debate-publico/orcamento-tributos-e-divida",
+          lessonRef: "economia-no-debate-publico/capacidade-contributiva-e-progressividade",
           sources: ["cf88-art145", "agsenado-ir-aprovacao", "agsenado-ir-regras", "planalto-lei15270"],
         },
         {
           term: "Sanção e veto",
           relation: "Depois da aprovação nas duas Casas, o projeto vai ao presidente, que pode sancioná-lo, transformando-o em lei, ou vetá-lo, no todo ou em parte. A Lei 15.270/2025 foi sancionada integralmente, sem vetos.",
-          lessonRef: "leis-eleicoes-e-partidos/como-uma-lei-e-feita",
+          lessonRef: "leis-eleicoes-e-partidos/sancao-veto-e-promulgacao",
           sources: ["cf88-art66", "congresso-pl1087"],
         },
         {
           term: "Ação direta de inconstitucionalidade (ADI)",
           relation: "Ação em que entidades e partidos pedem ao STF que declare uma lei, ou parte dela, contrária à Constituição. A Confederação Nacional do Comércio de Bens, Serviços e Turismo (CNC), a Confederação Nacional da Indústria (CNI), a OAB, o Partido Liberal (PL) e a Confederação Nacional de Serviços (CNS) apresentaram ADIs contra pontos da Lei 15.270/2025.",
-          lessonRef: "como-o-brasil-se-organiza/os-tres-poderes",
+          lessonRef: "como-o-brasil-se-organiza/poder-judiciario",
           sources: ["stf-dividendos-prazo", "stf-novas-adis-ir"],
         },
       ],
@@ -575,12 +580,12 @@ export const EVENTS: SeedEvent[] = [
       },
       {
         module: "fundamentos-da-politica",
-        lesson: "democracia-cidadania-e-direitos",
+        lesson: "constituicao-e-direitos-fundamentais",
         relation: "A lei procura proteger direitos de crianças e adolescentes no ambiente digital e, ao mesmo tempo, preservar a liberdade de expressão e a privacidade.",
       },
       {
         module: "como-o-brasil-se-organiza",
-        lesson: "os-tres-poderes",
+        lesson: "poder-executivo",
         relation: "O caso mostra o Executivo regulamentando a lei por decreto e por meio de uma agência, e o Judiciário reservado para as sanções mais severas.",
       },
     ],
@@ -696,25 +701,25 @@ export const EVENTS: SeedEvent[] = [
         {
           term: "Veto parcial",
           relation: "O presidente vetou três dispositivos: o que dava à Agência Nacional de Telecomunicações (Anatel) a tarefa de encaminhar ordens de bloqueio, o que destinava as multas ao Fundo Nacional para a Criança e o Adolescente e o que previa a entrada em vigor um ano após a publicação. Cabe ao Congresso, em sessão conjunta, manter ou derrubar esses vetos.",
-          lessonRef: "leis-eleicoes-e-partidos/como-uma-lei-e-feita",
+          lessonRef: "leis-eleicoes-e-partidos/sancao-veto-e-promulgacao",
           sources: ["planalto-vep1307-2025", "congresso-vet32", "cf88-art66"],
         },
         {
           term: "Medida provisória (MP)",
           relation: "Tipo de norma previsto na Constituição e editado pelo Poder Executivo. No dia da sanção, as MPs 1.318 e 1.319 trataram de temas dos trechos vetados — o destino das multas e o início da vigência —, que depois foram definidos pelas Leis 15.504/2026 e 15.352/2026.",
-          lessonRef: "leis-eleicoes-e-partidos/como-uma-lei-e-feita",
+          lessonRef: "leis-eleicoes-e-partidos/medidas-provisorias-e-emendas-constitucionais",
           sources: ["cf88-art59", "camara-legin-lei15211", "planalto-lei15211"],
         },
         {
           term: "Agência reguladora",
           relation: "Órgão do Poder Executivo que regulamenta e fiscaliza uma área seguindo regras próprias, como consultas públicas antes de editar normas. A ANPD passou a ser agência reguladora em razão das novas atribuições trazidas pelo ECA Digital.",
-          lessonRef: "como-o-brasil-se-organiza/os-tres-poderes",
+          lessonRef: "como-o-brasil-se-organiza/poder-executivo",
           sources: ["mjsp-lei15352-eca", "agsenado-eca-aprovacao"],
         },
         {
           term: "Direitos fundamentais no ambiente digital",
           relation: "A lei proíbe regulamentação que comprometa a liberdade de expressão, a privacidade e a proteção integral de crianças e adolescentes, ou que resulte em vigilância massiva. Senadores contrários ao projeto argumentaram que ele poderia abrir caminho para o controle das redes sociais.",
-          lessonRef: "fundamentos-da-politica/democracia-cidadania-e-direitos",
+          lessonRef: "fundamentos-da-politica/constituicao-e-direitos-fundamentais",
           sources: ["planalto-lei15211", "agsenado-eca-aprovacao"],
         },
       ],
@@ -858,12 +863,12 @@ export const EVENTS: SeedEvent[] = [
     lessons: [
       {
         module: "leis-eleicoes-e-partidos",
-        lesson: "como-uma-lei-e-feita",
+        lesson: "sancao-veto-e-promulgacao",
         relation: "O caso percorre as etapas do processo legislativo: aprovação nas duas Casas, sanção com vetos e derrubada de parte deles pelo Congresso.",
       },
       {
         module: "como-o-brasil-se-organiza",
-        lesson: "uniao-estados-e-municipios",
+        lesson: "competencias-e-descentralizacao",
         relation: "A lei redistribui entre União, estados e municípios a definição de critérios para o licenciamento, ponto discutido no STF.",
       },
       {
@@ -994,7 +999,7 @@ export const EVENTS: SeedEvent[] = [
         {
           term: "Veto parcial e derrubada de veto",
           relation: "O presidente pode recusar parte de um projeto aprovado, por inconstitucionalidade ou contrariedade ao interesse público. O Congresso analisa o veto em sessão conjunta e pode rejeitá-lo por maioria absoluta; nesse caso, os trechos voltam à lei. Foi o que ocorreu com 52 itens da Lei 15.190/2025.",
-          lessonRef: "leis-eleicoes-e-partidos/como-uma-lei-e-feita",
+          lessonRef: "leis-eleicoes-e-partidos/sancao-veto-e-promulgacao",
           sources: ["cf88-art66", "agsenado-lgla-vetos-derrubados"],
         },
         {
@@ -1006,7 +1011,7 @@ export const EVENTS: SeedEvent[] = [
         {
           term: "Competências dos entes federativos",
           relation: "União, estados, Distrito Federal e municípios são autônomos e dividem tarefas, inclusive no licenciamento, conforme a Lei Complementar 140/2011. A nova lei amplia o papel de estados e municípios na definição de critérios, ponto contestado na ADI 7916.",
-          lessonRef: "como-o-brasil-se-organiza/uniao-estados-e-municipios",
+          lessonRef: "como-o-brasil-se-organiza/competencias-e-descentralizacao",
           sources: ["cf88-art18", "planalto-lei15190", "stf-adis-lgla"],
         },
         {
@@ -1332,7 +1337,7 @@ export const EVENTS: SeedEvent[] = [
         {
           term: "Regulamentação por decreto",
           relation: "Cabe ao presidente expedir decretos e regulamentos para a fiel execução das leis. O Decreto 12.385/2025 detalhou a aplicação da Lei 15.100/2025, inclusive as exceções, e remeteu ao CNE a tarefa de emitir diretrizes mais detalhadas.",
-          lessonRef: "como-o-brasil-se-organiza/os-tres-poderes",
+          lessonRef: "como-o-brasil-se-organiza/poder-executivo",
           sources: ["cf88-art84", "senado-norma-decreto12385", "mec-cne-diretrizes"],
         },
         {

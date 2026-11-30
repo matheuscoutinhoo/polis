@@ -433,13 +433,19 @@ export default async function SourcesAndMethodPage() {
                 <strong>{m.title}:</strong> {m.gapNote}
               </li>
             ))}
-            <li>Progressismo: nenhuma fonte aprovada define o termo; a lição de temas transversais registra essa ausência.</li>
+            <li>Progressismo: nenhuma fonte aprovada define o termo; a lição sobre a escala esquerda-direita registra só os usos da palavra “progressista”.</li>
             <li>
-              Conservadorismos: o acervo traz a descrição de uma obra, o resumo de um artigo e menções em livro didático; não há textos de autores conservadores.
+              Conservadorismos: o acervo traz o texto integral de uma obra de João Camilo de Oliveira Torres sobre o Partido Conservador do Império e de um artigo sobre o
+              pensamento conservador, além de menções em livros didáticos; as obras de Burke e de outros autores clássicos não estão no acervo.
             </li>
-            <li>Socialismos: o acervo detalha a formulação de Marx e o Estado socialista do século XX; socialismos que se apresentam como democráticos não são descritos.</li>
+            <li>Social-democracia: a Terceira Via aparece só como título de unidade de um curso do Senado; os livros didáticos do acervo não a descrevem.</li>
             <li>
-              Anarquismos: o acervo cobre a vertente apresentada por Bakunin, um estudo histórico brasileiro e menções em livros didáticos; outras vertentes não são descritas.
+              Socialismos: o acervo detalha a formulação de Marx e o Estado socialista do século XX; socialismos que se apresentam como democráticos e os socialistas chamados
+              utópicos não são descritos.
+            </li>
+            <li>
+              Anarquismos: o acervo cobre trechos de Bakunin, um estudo histórico brasileiro que resume Proudhon, as vertentes anarcossindicalista e anarcocomunista e as greves de
+              1917, e menções em livros didáticos; outras vertentes não são descritas.
             </li>
             <li>Libertarianismos: o acervo não descreve a vertente que propõe eliminar o Estado.</li>
             <li>Ambientalismo e nacionalismo aparecem no acervo como temas de políticas públicas e de estudos históricos, não como correntes definidas.</li>

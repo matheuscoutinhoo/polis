@@ -1,4 +1,4 @@
-import { REUSE, type SeedSource } from "./publishers";
+import { DEEPENED_ON, REUSE, type SeedSource } from "./publishers";
 
 // Verified official sources for the events catalog (filled from the events research).
 export const EVENT_SOURCES: SeedSource[] = [
@@ -68,6 +68,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaCamara,
     scopeNote:
       "Notícia institucional da Câmara sobre a aprovação em 1º/10/2025: registra as mudanças do substitutivo e declarações de parlamentares. Declarações e estimativas citadas são de seus autores, não fatos verificados.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       {
         locator: "Parágrafo 1",
@@ -81,6 +82,9 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Justiça tributária",
         text: "Arthur Lira afirmou que a proposta vai beneficiar diretamente 15,5 milhões de pessoas, enquanto cerca de 140 mil pessoas serão atingidas na compensação da isenção.",
       },
+      { locator: "Parágrafo 2", text: "A intenção do projeto é aumentar o escalonamento dos tributos cobrados com base na chamada alíquota efetiva (encontrada após deduções e isenções)." },
+      { locator: "Justiça tributária", text: "Mas é um primeiro passo para corrigir uma distorção tributária e social das pessoas que menos recebem" },
+      { locator: "Críticas", text: "Já o líder do PL, deputado Sóstenes Cavalcante (RJ), afirmou que a proposta é um “troco”, muito abaixo da necessidade da população. Ele defendeu maior redução da carga tributária." },
     ],
   },
   {
@@ -124,6 +128,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaSenado,
     scopeNote:
       "Material explicativo da Agência Senado sobre as regras do projeto aprovado. Resume o texto antes da sanção; em caso de diferença, prevalece o texto oficial da lei.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       {
         locator: "IRPF anual",
@@ -137,6 +142,9 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Compensação",
         text: "Estados, Distrito Federal e municípios serão compensados das reduções com o aumento de receitas dos respectivos Fundos de Participação.",
       },
+      { locator: "Altas rendas", text: "Por exemplo, quem ganha R$ 900 mil anuais pagará 5% (R$ 45 mil)." },
+      { locator: "Parágrafo 2", text: "O texto altera as Leis do Imposto sobre a Renda (Lei 9.250, de 1995 e Lei 9.249, de 1995) para criar um redutor, a partir de janeiro de 2026, que, na prática, isenta do imposto os rendimentos mensais de até R$ 5 mil de pessoas físicas, e reduz parcialmente a tributação de rendas entre R$ 5.000,01 a R$ 7.350." },
+      { locator: "Abatimento", text: "A lógica é simples: o valor mínimo só será exigido se o imposto total já pago pelo contribuinte for inferior ao piso calculado." },
     ],
   },
   {
@@ -152,6 +160,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.referenceOnly,
     scopeNote:
       "Orientação oficial da Receita Federal para aplicar a redução mensal do IRPF desde janeiro de 2026, com exemplos de cálculo. Não detalha a tributação mínima de altas rendas.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       {
         locator: "Mensal - até R$ 5 mil",
@@ -162,6 +171,9 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Mensal - até R$ 5 mil (alerta)",
         text: "Importante alertar que a isenção só é garantida para PFs que aufiram dentro do mês uma renda mensal de até R$ 5.000,00. Caso a pessoa tenha duas fontes pagadoras com renda em cada de R$ 4.000,00, não haverá incidência do imposto de Renda Retido na Fonte no mês do pagamento, mas na apuração anual será cobrada a eventual diferença de IRPF.",
       },
+      { locator: "Mensal – Manutenção da tabela progressiva para rendas maiores", text: "Para rendas mensais acima de R$ 7.350, permanece a cobrança normal de acordo com a tabela progressiva vigente (7,5%, 15%, 22,5%, 27,5%)." },
+      { locator: "Mensal - Redução gradual", text: "Quanto menor a renda dentro dessa faixa, maior a redução do imposto." },
+      { locator: "Mensal - até R$ 5 mil (exemplo)", text: "Cálculo pela Tabela progressiva mensal seria: (R$ 3.892,80 x 22,5%) – parcela a deduzir = 875,88 – 675,49 = R$ 200,39" },
     ],
   },
   {
@@ -250,6 +262,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.referenceOnly,
     scopeNote:
       "Notícia oficial do STF sobre as ADIs 7933 e 7934. Registra os argumentos dos autores, que não equivalem a decisão do tribunal.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       {
         locator: "Parágrafo 1",
@@ -259,6 +272,7 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Parágrafo 2",
         text: "A ADI 7933 foi apresentada pelo Partido Liberal (PL), que sustenta que a Lei 15.270/2025 promove mudanças profundas no regime do Imposto de Renda com prazo curto para entrada em vigor.",
       },
+      { locator: "Parágrafo 4", text: "Nas duas ações, há pedido de liminar para suspender a eficácia dos pontos questionados até o julgamento definitivo pelo Tribunal." },
     ],
   },
 
@@ -516,6 +530,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaSenado,
     scopeNote:
       "Notícia institucional do Senado sobre a aprovação em 21/05/2025: registra o placar, a criação da LAE e posições a favor e contra o texto. Declarações não são fatos verificados.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       { locator: "Parágrafo 1", text: "A aprovação, por 54 votos a 13, se refletiu nas falas dos senadores." },
       {
@@ -526,6 +541,8 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Petróleo",
         text: "Essa medida foi incluída no projeto por uma emenda apresentada em Plenário pelo presidente do Senado: a emenda prevê a criação da Licença Ambiental Especial (LAE).",
       },
+      { locator: "Emaranhado normativo", text: "trava iniciativas importantes, gera litígios desnecessários e desestimula investimentos responsáveis" },
+      { locator: "Carta aberta", text: "Para a ONG, o projeto é uma ameaça socioambiental devido ao “desmonte de procedimentos de licenciamento”." },
     ],
   },
   {
@@ -597,6 +614,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaSenado,
     scopeNote:
       "Notícia institucional do Senado sobre a publicação da lei com vetos e a regra para derrubá-los. Descreve os vetos antes da análise pelo Congresso.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       { locator: "Parágrafo 2", text: "Lula vetou 63 dos 400 dispositivos do projeto aprovado pelo Congresso" },
       {
@@ -607,6 +625,7 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Palavra final",
         text: "Para a rejeição do veto é necessária a maioria absoluta dos votos de deputados e senadores, ou seja, 257 votos de deputados e 41 votos de senadores, computados separadamente.",
       },
+      { locator: "Vetados", text: "O governo também vetou dispositivos que transferiam, “de forma ampla”, para os estados e o Distrito Federal, a definição dos parâmetros e critérios para licenciamentos. Com os vetos, o governo estabeleceu que estados e DF devem respeitar “padrões nacionais”." },
     ],
   },
   {
@@ -642,6 +661,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaSenado,
     scopeNote:
       "Notícia institucional do Senado sobre a sessão de 27/11/2025: registra os itens restabelecidos e declarações de parlamentares, que não são fatos verificados.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       {
         locator: "Parágrafo 1",
@@ -655,6 +675,7 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Vetos",
         text: "Ele lembrou que muitos dos itens vetados são temas inconstitucionais, como os que atingem a Mata Atlântica, protegida pela Constituição.",
       },
+      { locator: "Entes federativos", text: "Os trechos originalmente aprovados no Congresso Nacional dão certa autonomia aos entes federativos com relação às diretrizes ambientais da União." },
     ],
   },
   {
@@ -748,6 +769,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.referenceOnly,
     scopeNote:
       "Notícia oficial do STF sobre as ADIs 7913, 7916 e 7919. Registra os argumentos dos autores e um despacho inicial; não há decisão de mérito na notícia.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       { locator: "Parágrafo 1", text: "As ações foram distribuídas ao ministro Alexandre de Moraes." },
       {
@@ -758,6 +780,8 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Licença especial",
         text: "Na ADI 7919, além da Lei Geral de Licenciamento Ambiental, o PSOL e a Apib questionam a Lei 15.300/2025, que regulamentou a Licença Ambiental Especial (LAE).",
       },
+      { locator: "Flexibilização", text: "Esses dispositivos foram vetados pelo presidente da República, mas os vetos foram derrubados pelo Congresso Nacional." },
+      { locator: "Cooperação federativa", text: "A Rede Sustentabilidade e a Anamma, autoras da ADI 7916, argumentam ainda que a LGLA inova em diversas matérias já disciplinadas pela Lei Complementar 140/2011, pretendendo modificar, por lei ordinária, o regime de competências federativas para licenciamento ambiental." },
     ],
   },
 
@@ -832,6 +856,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaSenado,
     scopeNote:
       "Notícia institucional do Senado sobre a votação final em 27/08/2025: resume o texto aprovado e registra declarações de senadores, que não são fatos verificados.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       {
         locator: "Parágrafo 3",
@@ -842,6 +867,7 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Penalidades",
         text: "As penalidades mais severas — suspensão ou proibição de atividades — só poderão ser impostas pelo Poder Judiciário.",
       },
+      { locator: "Fiscalização", text: "Essa autoridade seguirá as regras da Lei das Agências Reguladoras, o que implica, por exemplo, a realização de consultas públicas antes da edição ou alteração de normas." },
     ],
   },
   {
@@ -1069,6 +1095,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaSenado,
     scopeNote:
       "Notícia institucional do Senado sobre o resultado, a prorrogação da votação e declarações dos candidatos. Declarações não são fatos verificados; números parciais variam conforme o horário da apuração.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       { locator: "Parágrafo 1", text: "A posse será no dia 5 de janeiro de 2027." },
       {
@@ -1080,6 +1107,11 @@ export const EVENT_SOURCES: SeedSource[] = [
         text: "A medida valeu para todos os locais em que as urnas ainda estavam abertas no momento da decisão, que ocorreu logo após as 17h. As urnas já fechadas não foram reabertas.",
       },
       { locator: "Prorrogação", text: "Após a derrota, Flávio afirmou que vai pedir anulação das eleições" },
+      { locator: "Parágrafo 2", text: "Lula foi considerado reeleito pelo Tribunal Superior Eleitoral (TSE) às 21h08, com 97,69% da apuração concluída. Àquela hora, o petista tinha 62,6 milhões de votos (o equivalente a 51,74% dos válidos), contra 58,4 milhões (48,26%) do senador Flávio Bolsonaro (PL-RJ)." },
+      { locator: "Parágrafo 6", text: "Ninguém é obrigado a gostar do presidente eleito, mas ele foi eleito para governar para todos." },
+      { locator: "Prorrogação", text: "As eleições deveriam ter sido anuladas. É impossível reconhecer o resultado." },
+      { locator: "Virada", text: "A abstenção caiu de 21,08%, no primeiro turno, para 19,21%, neste domingo." },
+      { locator: "Virada", text: "Votos brancos e nulos somaram 3,24%." },
     ],
   },
   {
@@ -1095,6 +1127,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaCamara,
     scopeNote:
       "Notícia institucional da Câmara com declarações do presidente do TSE sobre a prorrogação e o balanço do 2º turno. Expressa a avaliação do ministro.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       { locator: "Parágrafo 2", text: "Segundo ele, não havia norma que autorizasse a prorrogação." },
       {
@@ -1103,6 +1136,7 @@ export const EVENT_SOURCES: SeedSource[] = [
       },
       { locator: "Parágrafo 9", text: "Prorrogar uma eleição é possível, mas ela tem que ser pensada, ela tem que ser calculada e estruturada" },
       { locator: "Comparecimento e acesso à votação", text: "O percentual de abstenção foi de 19,21%" },
+      { locator: "Comparecimento e acesso à votação", text: "Segundo o presidente do TSE, mais de 158 milhões de brasileiros estavam aptos a votar no segundo turno. Com 99,9% das urnas apuradas, mais de 128 milhões de eleitores haviam comparecido às urnas." },
     ],
   },
   {
@@ -1151,6 +1185,7 @@ export const EVENT_SOURCES: SeedSource[] = [
     reuseCondition: REUSE.agenciaCamara,
     scopeNote:
       "Levantamento da Agência Câmara sobre deputados federais de primeiro mandato eleitos em 2026, com o critério usado na contagem e a correção do percentual divulgado inicialmente.",
+    accessedOn: DEEPENED_ON,
     excerpts: [
       { locator: "Parágrafo 1", text: "Dos 513 deputados federais eleitos ontem, 173 vão exercer seu primeiro mandato na Câmara dos Deputados." },
       { locator: "Parágrafo 1", text: "Esse número representa uma taxa de renovação de 33,72% dos integrantes da Casa." },
@@ -1158,6 +1193,7 @@ export const EVENT_SOURCES: SeedSource[] = [
         locator: "Atualização",
         text: "Atualização: o percentual de renovação inicialmente divulgado foi de 35,67%, mas foi alterado em razão da mudança de conceito sobre \"deputado novo\".",
       },
+      { locator: "Atualização", text: "O conceito anterior era o deputado que nunca tinha sido eleito ou tomado posse como efetivo. Agora passou a ser o deputado que nunca exerceu o mandato na Câmara, nem mesmo como suplente." },
     ],
   },
 ];

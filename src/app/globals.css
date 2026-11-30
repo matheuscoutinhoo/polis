@@ -547,6 +547,43 @@
     box-decoration-break: clone;
   }
 
+  /*
+   * Questionnaire result: proximity rings fill on first paint (from --ring-from to
+   * the final offset); ranges and the person's position slide when the compared
+   * dimension changes; ranges based on editorial inference are striped.
+   */
+  .result-ring {
+    animation: polis-ring 900ms var(--ease-polis) both;
+  }
+  .result-band,
+  .result-marker,
+  .result-you-line,
+  .result-you-label {
+    transition:
+      left 420ms var(--ease-polis),
+      width 420ms var(--ease-polis),
+      background-color 220ms var(--ease-polis);
+  }
+  .result-band-inference {
+    background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgb(255 255 255 / 0.55) 4px 6px);
+  }
+  .explorer-detail:not([hidden]) {
+    animation: polis-rise-in 280ms var(--ease-polis) both;
+  }
+  .explorer-card {
+    transition:
+      box-shadow 160ms var(--ease-polis),
+      border-color 160ms var(--ease-polis),
+      transform 160ms var(--ease-polis);
+  }
+  @media (hover: hover) {
+    .explorer-card:not(:has([aria-expanded="true"])):hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
+      border-color: color-mix(in oklab, var(--color-action) 55%, var(--color-line));
+    }
+  }
+
   .skip-link {
     position: absolute;
     left: 1rem;
@@ -620,6 +657,11 @@
     transform: translateY(0);
   }
 }
+@keyframes polis-ring {
+  from {
+    stroke-dashoffset: var(--ring-from);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -632,6 +674,9 @@
   }
   .topic-card:hover {
     transform: none;
+  }
+  .explorer-card:hover {
+    transform: none !important;
   }
   /* Immediate state only: the watermark brightens but does not move. */
   .topic-watermark {

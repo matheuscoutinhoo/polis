@@ -2,10 +2,12 @@
 // Usage: npx tsx scripts/check-catalog.ts
 // - every source: known publisher, URL accepted by the publisher policy, unique key, excerpts present;
 // - every event: references only attached cataloged sources, passes the publication gate,
-//   valid themes and dates, and linked lessons exist.
+//   valid themes and dates, and linked lessons exist;
+// - every lesson move for events kept from earlier releases points to existing lessons and matches the seed.
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { EVENT_LESSON_MOVES } from "../prisma/seed-data/event-lesson-moves";
 import { EVENTS } from "../prisma/seed-data/events";
 import { PUBLISHERS } from "../prisma/seed-data/publishers";
 import { ALL_SOURCES } from "../prisma/seed-data/sources";
@@ -91,6 +93,23 @@ async function main() {
     }
     if (!event.reviewNote || event.reviewNote.length < 10) fail(`${label}: registro de revisão ausente`);
     if (check.publishable) console.log(`✓ ${label} (${valid.size} fontes)`);
+  }
+
+  // Moves applied to events kept from earlier releases must match what the seed now declares.
+  for (const move of EVENT_LESSON_MOVES) {
+    const label = `mudança de vínculo ${move.event} → ${move.to}`;
+    const event = EVENTS.find((e) => e.slug === move.event);
+    if (!event) {
+      fail(`${label}: acontecimento inexistente`);
+      continue;
+    }
+    if (!refs.has(move.to)) fail(`${label}: lição de destino inexistente`);
+    if (move.kind !== "add-link" && !refs.has(move.from)) fail(`${label}: lição de origem inexistente (${move.from})`);
+    if (move.kind === "concept") {
+      if (!event.content.concepts.some((c) => c.term === move.term && c.lessonRef === move.to)) fail(`${label}: o conceito “${move.term}” do seed não aponta para a lição de destino`);
+    } else if (!event.lessons.some((l) => `${l.module}/${l.lesson}` === move.to)) {
+      fail(`${label}: o seed do acontecimento não vincula a lição de destino`);
+    }
   }
 
   if (problems) {

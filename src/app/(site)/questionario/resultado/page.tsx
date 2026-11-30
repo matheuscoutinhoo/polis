@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PathModeForm } from "@/components/questionnaire/path-mode-form";
 import { ContinueFromPreview, PathPreviewProvider, TrailPreview, type NextLesson, type PathMode } from "@/components/questionnaire/path-preview";
-import { ResultLimits, ResultReport } from "@/components/questionnaire/result-report";
-import { DeleteResultButton, HistoryLink, ResultHeader } from "@/components/questionnaire/result-shell";
-import { Notice } from "@/components/ui/notice";
+import { ResultLimits, ResultReport, type ModuleProgress } from "@/components/questionnaire/result-report";
+import { DeleteResultButton, HistoryLink, ResultHeader, ResultPrivacy } from "@/components/questionnaire/result-shell";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/session";
 import { startRetakeAction } from "@/modules/diagnostic/actions";
@@ -29,14 +28,30 @@ export default async function ResultPage() {
   };
   const next = { GENERAL: nextOf(paths.GENERAL), AFFINITY: nextOf(paths.AFFINITY) };
   const savedMode: PathMode = user.pathMode === "AFFINITY" && paths.AFFINITY ? "AFFINITY" : "GENERAL";
+  const progress: ModuleProgress = {};
+  for (const lesson of paths.GENERAL.ordered) {
+    const entry = (progress[lesson.moduleSlug] ??= { done: 0, total: 0 });
+    entry.total += 1;
+    if (summary.progressByLesson.get(lesson.id)?.completedAt) entry.done += 1;
+  }
+  const comparable = result.affinityStatus === "OK" && result.affinities.some((a) => a.comparable);
+  const sections = [
+    { id: "sintese", label: "Síntese" },
+    ...(comparable ? [{ id: "mais-proximas", label: result.closest.length ? "Mais próximas" : "Menos distantes" }] : []),
+    { id: "dimensoes", label: "Dimensões" },
+    ...(result.affinityStatus === "OK" ? [{ id: "correntes", label: "Todas as correntes" }] : []),
+    { id: "trilha", label: "Sua trilha" },
+  ];
 
   return (
     <div className="page-frame py-8 md:py-12">
-      <ResultHeader result={result} completedAt={active.completedAt} eyebrow={results.length > 1 ? "Resultado privado · o mais recente" : "Resultado privado"}>
-        <Notice tone="info" className="mt-6 max-w-3xl">
-          Este resultado é visível só para você e serve apenas para ordenar seus estudos. Não é um diagnóstico da sua identidade política, não tem precisão científica e não muda o
-          conteúdo das lições.
-        </Notice>
+      <ResultHeader
+        result={result}
+        completedAt={active.completedAt}
+        eyebrow={results.length > 1 ? "Resultado privado · o mais recente" : "Resultado privado"}
+        sections={sections}
+      >
+        <ResultPrivacy />
         {results.length > 1 ? (
           <div className="mt-3">
             <HistoryLink count={results.length} />
@@ -44,10 +59,10 @@ export default async function ResultPage() {
         ) : null}
       </ResultHeader>
 
-      <ResultReport result={result} />
+      <ResultReport result={result} progress={progress} />
 
       <PathPreviewProvider saved={savedMode}>
-        <section aria-labelledby="trilha" className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <section aria-labelledby="trilha" className="mt-12 grid scroll-mt-24 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div>
             <h2 id="trilha" className="text-h2 font-semibold">
               Sua trilha

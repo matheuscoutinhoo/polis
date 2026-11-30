@@ -12,6 +12,7 @@ import { db, disconnectDb } from "../src/lib/db";
 import { checkEventPublication } from "../src/modules/events/content";
 import { unverifiedQuotes, validateLessonForPublication } from "../src/modules/learning/content";
 import { checkSourceUrl } from "../src/modules/sources/url-policy";
+import { EVENT_LESSON_MOVES } from "./seed-data/event-lesson-moves";
 import { EVENTS } from "./seed-data/events";
 import { OFFICIAL_FORUMS } from "./seed-data/forums";
 import { MODULES } from "./seed-data/lessons";
@@ -23,7 +24,7 @@ const accessedAt = new Date(`${ACCESSED_ON}T12:00:00Z`);
 
 // Changes whenever any editorial seed data changes, so deploys apply new content once.
 const CONTENT_VERSION = `conteudo-${createHash("sha256")
-  .update(JSON.stringify({ PUBLISHERS, ALL_SOURCES, MODULES, EVENTS, OFFICIAL_FORUMS }))
+  .update(JSON.stringify({ PUBLISHERS, ALL_SOURCES, MODULES, EVENTS, EVENT_LESSON_MOVES, OFFICIAL_FORUMS }))
   .digest("hex")
   .slice(0, 16)}`;
 
@@ -178,11 +179,12 @@ async function seedLearning(sourceIds: Map<string, string>) {
   return new Map(lessons.map((l) => [`${l.module.slug}/${l.slug}`, l.id]));
 }
 
-/** With `keepExisting`, events already in the database are left as they are (only missing ones are created). */
+/** With `keepExisting`, events already in the database are left as they are (only missing ones are created), except for the lesson moves below. */
 async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string, string>, { keepExisting = false } = {}) {
   const published: string[] = [];
   const held: string[] = [];
   const kept: string[] = [];
+  let moved = 0;
   for (const event of EVENTS) {
     const validKeys = new Set(event.sourceKeys.filter((k) => sourceIds.has(k)));
     const check = checkEventPublication(event.content, validKeys);
@@ -190,6 +192,7 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
     const existing = await db.event.findUnique({ where: { slug: event.slug }, select: { id: true, content: true, publishedAt: true, status: true } });
     if (existing && keepExisting) {
       kept.push(event.slug);
+      moved += await applyLessonMoves(existing.id, event.slug, existing.content, lessonIds);
       continue;
     }
     const changed = !existing || stable(existing.content) !== stable(event.content) || existing.status !== status;
@@ -223,7 +226,55 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
     (status === "PUBLISHED" ? published : held).push(event.slug);
     if (!check.publishable) console.warn(`  ! ${event.slug} mantido como rascunho: ${check.blocking.join(" ")}`);
   }
-  return { published, held, kept };
+  return { published, held, kept, moved };
+}
+
+/**
+ * Re-points links and concepts of an event kept from an earlier release to the lessons
+ * that now explain them (seed-data/event-lesson-moves.ts), only where they still point
+ * to the old lesson. Returns how many links or concepts changed.
+ */
+async function applyLessonMoves(eventId: string, slug: string, content: unknown, lessonIds: Map<string, string>): Promise<number> {
+  const moves = EVENT_LESSON_MOVES.filter((m) => m.event === slug);
+  if (moves.length === 0) return 0;
+  let changes = 0;
+  const links = await db.eventLesson.findMany({ where: { eventId }, select: { lessonId: true, relation: true } });
+  const linked = new Map(links.map((l) => [l.lessonId, l.relation]));
+  for (const move of moves) {
+    if (move.kind === "concept") continue;
+    const to = lessonIds.get(move.to);
+    if (!to || linked.has(to)) continue;
+    if (move.kind === "link") {
+      const from = lessonIds.get(move.from);
+      const relation = from ? linked.get(from) : undefined;
+      if (!from || relation === undefined) continue;
+      await db.$transaction([
+        db.eventLesson.delete({ where: { eventId_lessonId: { eventId, lessonId: from } } }),
+        db.eventLesson.create({ data: { eventId, lessonId: to, relation } }),
+      ]);
+      linked.delete(from);
+      linked.set(to, relation);
+    } else {
+      await db.eventLesson.create({ data: { eventId, lessonId: to, relation: move.relation } });
+      linked.set(to, move.relation);
+    }
+    changes++;
+  }
+  const current = content as { concepts?: Array<{ term: string; lessonRef: string | null }> } | null;
+  if (current && Array.isArray(current.concepts)) {
+    let touched = 0;
+    const concepts = current.concepts.map((concept) => {
+      const move = moves.find((m) => m.kind === "concept" && m.term === concept.term && m.from === concept.lessonRef);
+      if (!move || !lessonIds.has(move.to)) return concept;
+      touched++;
+      return { ...concept, lessonRef: move.to };
+    });
+    if (touched) {
+      await db.event.update({ where: { id: eventId }, data: { content: { ...current, concepts } as object } });
+      changes += touched;
+    }
+  }
+  return changes;
 }
 
 async function seedForums() {
@@ -261,7 +312,7 @@ async function main() {
   console.log(`✓ ${MODULES.length} módulos e ${MODULES.reduce((n, m) => n + m.lessons.length, 0)} lições validadas`);
   const events = await seedEvents(sourceIds, lessonIds, { keepExisting: ifOutdated && !empty });
   console.log(
-    `✓ ${events.published.length} acontecimentos publicados${events.held.length ? `, ${events.held.length} mantidos como rascunho` : ""}${events.kept.length ? `, ${events.kept.length} já existentes preservados` : ""}`,
+    `✓ ${events.published.length} acontecimentos publicados${events.held.length ? `, ${events.held.length} mantidos como rascunho` : ""}${events.kept.length ? `, ${events.kept.length} já existentes preservados` : ""}${events.moved ? ` (${events.moved} vínculos com lições atualizados)` : ""}`,
   );
   await seedForums();
   console.log(`✓ ${OFFICIAL_FORUMS.length} fóruns oficiais (sem atividade fictícia)`);
