@@ -44,7 +44,6 @@ export function MarkReadButton({ lessonId, path, alreadyRead }: { lessonId: stri
     <div>
       {!read ? (
         <Button
-          variant="secondary"
           busy={pending}
           busyLabel="Registrando..."
           icon="check"

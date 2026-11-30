@@ -488,8 +488,63 @@
     font-size: var(--text-reading);
     line-height: var(--text-reading--line-height);
   }
-  .reading p + p {
+  .reading > p + p {
     margin-top: 1.25rem;
+  }
+
+  /* Opening paragraph of a lesson, with a drop cap in the action color. */
+  .lesson-lead::first-letter {
+    float: left;
+    margin: 0.08em 0.12em 0 0;
+    font-size: 3.4em;
+    line-height: 0.8;
+    font-weight: 600;
+    color: var(--color-action);
+  }
+
+  /*
+   * Lesson reading path (LessonBlocks + ReadingProgress): the rail fills with
+   * --lesson-progress and each section station shows its data-state
+   * (upcoming, current or read).
+   */
+  .lesson-rail-fill {
+    transform-origin: top;
+    transform: scaleY(var(--lesson-progress, 0));
+    transition: transform 120ms linear;
+  }
+  .lesson-station {
+    background: var(--color-surface);
+    border: 2px solid var(--color-control);
+    color: var(--color-white);
+    transition:
+      background-color 220ms var(--ease-polis),
+      border-color 220ms var(--ease-polis),
+      box-shadow 220ms var(--ease-polis);
+  }
+  .lesson-station svg {
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 220ms var(--ease-polis), transform 220ms var(--ease-polis);
+  }
+  [data-state="current"] > .lesson-section-heading .lesson-station {
+    border-color: var(--color-action);
+    box-shadow: 0 0 0 5px var(--color-selected);
+  }
+  [data-state="read"] > .lesson-section-heading .lesson-station {
+    background: var(--color-action);
+    border-color: var(--color-action);
+  }
+  [data-state="read"] > .lesson-section-heading .lesson-station svg {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Quoted words in lesson text (literal passages of a source, terms under discussion): a soft marker line. */
+  .lesson-q {
+    quotes: none;
+    background-image: linear-gradient(to top, color-mix(in oklab, var(--color-sand-ink) 16%, var(--color-sand)) 40%, transparent 40%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .skip-link {

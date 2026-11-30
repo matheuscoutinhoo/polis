@@ -9,7 +9,7 @@ import { ArgumentComparison } from "@/components/polis/argument-comparison";
 import { CitationLinks, EvidenceBlock } from "@/components/polis/evidence-block";
 import { ImpactMechanism, ProcessStages, AiAssistedNote } from "@/components/polis/events";
 import { Badge } from "@/components/ui/badge";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
 import { formatDate, formatPartialDate, plural } from "@/lib/format";
 import { getContentUser } from "@/lib/session";
@@ -24,14 +24,22 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: event?.title ?? "Acontecimento", description: event?.content.summary.text.slice(0, 160) };
 }
 
-function Section({ id, number, title, children }: { id: string; number: string; title: string; children: ReactNode }) {
+type Tone = "mint" | "blue" | "lilac" | "sand";
+
+const TONE: Record<Tone, string> = { mint: "bg-mint text-mint-ink", blue: "bg-blue text-blue-ink", lilac: "bg-lilac text-lilac-ink", sand: "bg-sand text-sand-ink" };
+
+function Section({ id, icon, tone = "mint", title, children }: { id: string; icon: IconName; tone?: Tone; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="mt-12">
-      <p className="text-label font-semibold uppercase tracking-wider text-action">{number}</p>
-      <h2 id={id} className="mt-1 text-h2 font-semibold">
-        {title}
-      </h2>
-      <div className="mt-4">{children}</div>
+    <section aria-labelledby={id} className="mt-14">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className={`inline-flex h-11 w-11 flex-none items-center justify-center rounded-full ${TONE[tone]}`}>
+          <Icon name={icon} size={22} />
+        </span>
+        <h2 id={id} className="scroll-mt-28 text-h2 font-semibold">
+          {title}
+        </h2>
+      </div>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -94,7 +102,7 @@ export default async function EventPage({ params }: { params: Params }) {
             {origin} Base: {plural(sources.length, "fonte oficial", "fontes oficiais")}.
           </p>
 
-          <Section id="o-que-aconteceu" number="01" title="O que aconteceu">
+          <Section id="o-que-aconteceu" icon="event" title="O que aconteceu">
             <p className="text-reading">{c.summary.text}</p>
           </Section>
           <PreviewContinuation />
@@ -124,14 +132,14 @@ export default async function EventPage({ params }: { params: Params }) {
         {header}
         <p className="mt-3 text-meta text-ink-soft">{origin} Origem: fontes oficiais listadas ao final.</p>
 
-        <Section id="o-que-aconteceu" number="01" title="O que aconteceu">
+        <Section id="o-que-aconteceu" icon="event" title="O que aconteceu">
           <p className="text-reading">
             {c.summary.text}
             {cite(c.summary.sources)}
           </p>
         </Section>
 
-        <Section id="situacao" number="02" title="Situação atual">
+        <Section id="situacao" icon="clock" tone="blue" title="Situação atual">
           <div className="rounded-card bg-blue p-5">
             <p className="text-lead font-semibold">
               {c.status.label}
@@ -153,7 +161,7 @@ export default async function EventPage({ params }: { params: Params }) {
           ) : null}
         </Section>
 
-        <Section id="contexto" number="03" title="Contexto e atores envolvidos">
+        <Section id="contexto" icon="layers" title="Contexto e atores envolvidos">
           <p className="text-reading">
             {c.context.text}
             {cite(c.context.sources)}
@@ -174,7 +182,7 @@ export default async function EventPage({ params }: { params: Params }) {
         </Section>
 
         {c.institutions.length ? (
-          <Section id="instituicoes" number="04" title="Instituições responsáveis e limites de atuação">
+          <Section id="instituicoes" icon="landmark" tone="blue" title="Instituições responsáveis e limites de atuação">
             <ul className="flex flex-col gap-3">
               {c.institutions.map((institution) => (
                 <li key={institution.name} className="surface-card p-4 md:p-5">
@@ -193,7 +201,7 @@ export default async function EventPage({ params }: { params: Params }) {
         ) : null}
 
         {c.concepts.length || event.lessons.length ? (
-          <Section id="conceitos" number="05" title="Conceitos e correntes relacionados">
+          <Section id="conceitos" icon="lightbulb" tone="lilac" title="Conceitos e correntes relacionados">
             <ul className="grid gap-3 sm:grid-cols-2">
               {c.concepts.map((concept) => {
                 const [moduleSlug, lessonSlug] = concept.lessonRef?.split("/") ?? [];
@@ -227,7 +235,7 @@ export default async function EventPage({ params }: { params: Params }) {
           </Section>
         ) : null}
 
-        <Section id="impactos" number="06" title="Impactos">
+        <Section id="impactos" icon="target" title="Impactos">
           <p className="max-w-3xl text-body text-ink-soft">
             Cada impacto segue o mecanismo decisão → mudança prática → grupo afetado → condições e limites. Consequências documentadas aparecem separadas de cenários possíveis.
             Nem todo acontecimento afeta todos os setores.
@@ -256,12 +264,13 @@ export default async function EventPage({ params }: { params: Params }) {
         </Section>
 
         {c.arguments.length ? (
-          <Section id="argumentos" number="07" title="Argumentos e interpretações">
+          <Section id="argumentos" icon="scale" tone="lilac" title="Argumentos e interpretações">
             <ArgumentComparison
               title="Posições registradas nas fontes"
               intro="Cada argumento é atribuído a quem o apresentou. Uma declaração comprova que a posição foi defendida, não que seja verdadeira ou que o resultado prometido vá ocorrer."
               orderNote="Ordem em que os argumentos aparecem nas fontes consultadas."
               headingLevel="h3"
+              showIcon={false}
               items={c.arguments.map((argument) => ({
                 label: argument.kind === "DECLARATION" ? "Declaração" : "Interpretação",
                 heading: argument.attribution,
@@ -277,7 +286,7 @@ export default async function EventPage({ params }: { params: Params }) {
         ) : null}
 
         {c.uncertainties.length || c.limitations.length ? (
-          <Section id="incertezas" number="08" title="Incertezas e pontos em disputa">
+          <Section id="incertezas" icon="alert" tone="sand" title="Incertezas e pontos em disputa">
             <ul className="flex flex-col gap-3">
               {c.uncertainties.map((u, i) => (
                 <li key={i} className="flex gap-3 rounded-card bg-sand p-4 text-body">
@@ -301,7 +310,7 @@ export default async function EventPage({ params }: { params: Params }) {
           </Section>
         ) : null}
 
-        <Section id="fontes" number="09" title="Fontes">
+        <Section id="fontes" icon="document" tone="sand" title="Fontes">
           <p className="text-meta text-ink-soft">Todas as fontes são oficiais e de acesso público. Os números no texto levam à fonte correspondente.</p>
           <ol className="mt-4 flex flex-col gap-3">
             {sources.map((source, index) => (
@@ -312,7 +321,7 @@ export default async function EventPage({ params }: { params: Params }) {
           </ol>
         </Section>
 
-        <Section id="discussoes" number="10" title="Lições e discussões relacionadas">
+        <Section id="discussoes" icon="community" title="Lições e discussões relacionadas">
           {event.forums.length || event.topics.length ? (
             <ul className="flex flex-col divide-y divide-line-soft border-y border-line-soft">
               {event.forums.map((forum) => (

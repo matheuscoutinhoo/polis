@@ -71,6 +71,26 @@ const paths = {
   ),
   shield: <path d="M12 3.75l7 2.75v5.25c0 4.25-3 7.25-7 8.5-4-1.25-7-4.25-7-8.5V6.5z" />,
   layers: <path d="M12 4l8.5 4.5L12 13 3.5 8.5zM3.5 12.5L12 17l8.5-4.5M3.5 16.25L12 20.75l8.5-4.5" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.25" />
+      <circle cx="12" cy="12" r="4.25" />
+      <path d="M12 12h.01" />
+    </>
+  ),
+  quote: (
+    <>
+      <path d="M10.25 6.5C7.1 7.3 5 9.75 5 13v4.5h5.25v-5.25H7.6c.25-1.7 1.3-2.85 3.15-3.4z" />
+      <path d="M19.25 6.5c-3.15.8-5.25 3.25-5.25 6.5v4.5h5.25v-5.25H16.6c.25-1.7 1.3-2.85 3.15-3.4z" />
+    </>
+  ),
+  route: (
+    <>
+      <circle cx="6" cy="18" r="2.25" />
+      <circle cx="18" cy="6" r="2.25" />
+      <path d="M8.25 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.75" />
+    </>
+  ),
   // Topic glyphs: each study area has its own shape, distinct from the navigation icons.
   sprout: (
     <>

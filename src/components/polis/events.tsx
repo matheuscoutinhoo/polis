@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { cn, formatDate, formatPartialDate } from "@/lib/format";
 import { THEME_LABEL } from "@/modules/events/themes";
 
@@ -94,13 +94,13 @@ export function ProcessStages({ stages, footer }: { stages: Array<{ date: string
   );
 }
 
-/** Impact mechanism: decision → practical change → affected group → conditions. */
+/** Impact mechanism: decision → practical change → affected group → conditions, drawn as a flow. */
 export function ImpactMechanism({ kind, decision, change, group, conditions, citations }: { kind: "DOCUMENTED" | "POSSIBLE"; decision: string; change: string; group: string; conditions: string; citations?: ReactNode }) {
-  const steps = [
-    { n: "01", title: "Decisão", text: decision, bg: "bg-mint" },
-    { n: "02", title: "Mudança prática", text: change, bg: "bg-blue" },
-    { n: "03", title: "Grupo afetado", text: group, bg: "bg-lilac" },
-    { n: "04", title: "Condições e limites", text: conditions, bg: "bg-sand" },
+  const steps: Array<{ title: string; text: string; bg: string; icon: IconName }> = [
+    { title: "Decisão", text: decision, bg: "bg-mint", icon: "edit" },
+    { title: "Mudança prática", text: change, bg: "bg-blue", icon: "layers" },
+    { title: "Grupo afetado", text: group, bg: "bg-lilac", icon: "user" },
+    { title: "Condições e limites", text: conditions, bg: "bg-sand", icon: "alert" },
   ];
   return (
     <article className="surface-card p-4 md:p-5">
@@ -108,14 +108,24 @@ export function ImpactMechanism({ kind, decision, change, group, conditions, cit
         <Badge tone={kind === "DOCUMENTED" ? "success" : "warning"}>{kind === "DOCUMENTED" ? "Consequência documentada" : "Cenário possível (condicional)"}</Badge>
         {citations}
       </div>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {steps.map((step) => (
-          <li key={step.n} className={`${step.bg} rounded-card p-4`}>
-            <p className="text-label font-semibold text-action">
-              {step.n} <span className="sr-only">—</span>
+      <ol className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {steps.map((step, index) => (
+          <li key={step.title} className={`${step.bg} relative rounded-card p-4`}>
+            <p className="flex items-start gap-2 font-semibold">
+              <span aria-hidden="true" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-surface text-action">
+                <Icon name={step.icon} size={16} />
+              </span>
+              <span className="mt-1">{step.title}</span>
             </p>
-            <p className="mt-1 font-semibold">{step.title}</p>
-            <p className="mt-1 text-meta">{step.text}</p>
+            <p className="mt-2 text-meta">{step.text}</p>
+            {index < steps.length - 1 ? (
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-[15px] left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 rotate-90 items-center justify-center rounded-full border border-line bg-surface text-action sm:hidden xl:top-1/2 xl:-right-[15px] xl:bottom-auto xl:left-auto xl:flex xl:translate-x-0 xl:-translate-y-1/2 xl:rotate-0"
+              >
+                <Icon name="arrowRight" size={14} />
+              </span>
+            ) : null}
           </li>
         ))}
       </ol>

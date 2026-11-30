@@ -37,6 +37,7 @@ test("sem conta: página inicial completa, listas trocadas por aviso e prévias 
   await expect(page.getByRole("heading", { name: headings[0] })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Continue esta lição com uma conta" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fontes desta lição" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Nesta lição" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Conferir respostas" })).toHaveCount(0);
   const lessonHtml = await (await page.request.get(lessonPath)).text();
   expect(lessonHtml).toContain(headings[0]);
@@ -74,6 +75,12 @@ test("questionário obrigatório: a conta nova responde antes de acessar o conte
   await completeQuestionnaire(page);
   await page.goto(lessonPath);
   await expect(page.getByRole("heading", { name: "Fontes desta lição" })).toBeVisible();
+  // The outline lists every section and leads to it.
+  const outline = page.getByRole("navigation", { name: "Nesta lição" });
+  await expect(outline.getByRole("link")).toHaveCount(headings.length);
+  await outline.getByRole("link", { name: headings.at(-1)! }).click();
+  await expect(page).toHaveURL(/#secao-/);
+  await expect(page.getByRole("heading", { name: headings.at(-1)! })).toBeInViewport();
 
   // "Já tenho conta" brings the person back to the same lesson, now complete.
   await signOut(page);

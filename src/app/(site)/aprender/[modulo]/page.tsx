@@ -69,8 +69,8 @@ export default async function ModulePage({ params }: { params: Promise<{ modulo:
                 href={`/aprender/${mod.slug}/${lesson.slug}`}
                 className="topic-card surface-card flex items-center gap-4 p-5 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-action)]"
               >
-                <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-[10px] text-meta font-semibold ${state?.completedAt ? "bg-selected text-action" : "bg-mint text-action"}`} aria-hidden="true">
-                  {state?.completedAt ? <Icon name="check" size={20} /> : String(lesson.number).padStart(2, "0")}
+                <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ${state?.completedAt ? "bg-action text-white" : "bg-mint text-action"}`} aria-hidden="true">
+                  <Icon name={state?.completedAt ? "check" : "book"} size={20} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-lead font-semibold">{lesson.title}</span>

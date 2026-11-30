@@ -6,17 +6,22 @@ import { AskPanel } from "@/components/learning/ask-panel";
 import { FlagContent } from "@/components/learning/flag-content";
 import { LessonBlocks } from "@/components/learning/lesson-blocks";
 import { LessonQuiz, MarkReadButton } from "@/components/learning/lesson-interactions";
+import { LessonHero, LessonOutline, LessonRecap, RelatedConcepts } from "@/components/learning/lesson-reading";
+import { ReadingProgress } from "@/components/learning/reading-progress";
 import { EvidenceBlock } from "@/components/polis/evidence-block";
 import { Icon } from "@/components/ui/icon";
-import { areaMeta, type Area } from "@/components/ui/topic";
-import { formatDate, formatPartialDate } from "@/lib/format";
+import { type Area } from "@/components/ui/topic";
+import { formatDate } from "@/lib/format";
 import { getContentUser } from "@/lib/session";
 import { aiConfigured } from "@/modules/ai/provider";
 import { getLesson, getLessonTopics } from "@/modules/learning/catalog";
 import { previewBlocks, publicQuiz, quizSchema } from "@/modules/learning/content";
 import { getLearnerSummary } from "@/modules/learning/progress";
+import { lessonSections } from "@/modules/learning/reading";
 
 type Params = Promise<{ modulo: string; licao: string }>;
+
+const READING_PATH_ID = "conteudo-da-licao";
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { modulo, licao } = await params;
@@ -33,21 +38,23 @@ export default async function LessonPage({ params }: { params: Params }) {
   const position = siblings.findIndex((l) => l.id === lesson.id);
   const area = lesson.module.area as Area;
 
-  const header = (
+  const header = (completed?: boolean) => (
     <>
       <Link href={`/aprender/${lesson.module.slug}`} className="text-link inline-flex items-center gap-1.5 text-meta">
         <Icon name="arrowLeft" size={16} /> {lesson.module.title}
       </Link>
-      <p className="eyebrow eyebrow-neutral mt-8">
-        {areaMeta[area].label} / Lição {position + 1} de {siblings.length}
-      </p>
-      <h1 className="mt-2 font-serif text-[2rem] font-semibold leading-tight md:text-[2.5rem] md:leading-[3rem]">{lesson.title}</h1>
-      <p className="mt-3 text-meta text-ink-soft">
-        {lesson.minutes} min · objetivo: {lesson.objective.charAt(0).toLowerCase() + lesson.objective.slice(1)}
-      </p>
-      <p className="mt-1 text-meta text-ink-soft">Revisão editorial: {formatPartialDate(lesson.reviewedOn)} · {lesson.sources.length} fontes oficiais</p>
-
-      <p className="mt-8 text-reading font-semibold">{lesson.content.intro}</p>
+      <LessonHero
+        area={area}
+        position={position + 1}
+        total={siblings.length}
+        title={lesson.title}
+        minutes={lesson.minutes}
+        sourceCount={lesson.sources.length}
+        reviewedOn={lesson.reviewedOn}
+        objective={lesson.objective}
+        completed={completed}
+      />
+      <p className="lesson-lead mt-10 font-serif text-[1.25rem] leading-[2rem] md:text-[1.375rem] md:leading-[2.25rem]">{lesson.content.intro}</p>
     </>
   );
 
@@ -55,8 +62,8 @@ export default async function LessonPage({ params }: { params: Params }) {
     // Citation numbers point to the sources list, which is not part of the preview.
     return (
       <article className="page-frame py-8 md:py-12">
-        <div className="mx-auto max-w-[720px]">
-          {header}
+        <div className="mx-auto max-w-[760px]">
+          {header()}
           <LessonBlocks blocks={previewBlocks(lesson.content.blocks)} numbers={new Map()} />
           <PreviewContinuation />
           <SignupGate
@@ -75,34 +82,41 @@ export default async function LessonPage({ params }: { params: Params }) {
   const [summary, topics] = await Promise.all([getLearnerSummary(user.id), getLessonTopics(lesson.id)]);
   const state = summary.progressByLesson.get(lesson.id);
   const numbers = new Map(lesson.sources.map((s, i) => [s.source.key, i + 1]));
+  const sourceTitles = new Map(lesson.sources.map((s) => [s.source.key, s.source.title]));
+  const outline = lessonSections(lesson.content.blocks).flatMap((s) => (s.id && s.title ? [{ id: s.id, title: s.title, kinds: s.kinds }] : []));
   const previous = position > 0 ? siblings[position - 1] : null;
   const next = position < siblings.length - 1 ? siblings[position + 1] : null;
 
   return (
     <article className="page-frame py-8 md:py-12">
-      <div className="mx-auto max-w-[720px]">
-        {header}
-        <LessonBlocks blocks={lesson.content.blocks} numbers={numbers} />
+      <ReadingProgress targetId={READING_PATH_ID} />
+      <div className="mx-auto max-w-[760px]">
+        {header(Boolean(state?.completedAt))}
+        <LessonOutline sections={outline} />
+        <LessonBlocks id={READING_PATH_ID} blocks={lesson.content.blocks} numbers={numbers} sourceTitles={sourceTitles} />
 
-        <section aria-labelledby="conceitos" className="mt-10">
-          <h2 id="conceitos" className="text-h3 font-semibold">
-            Conceitos relacionados
-          </h2>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-            {lesson.content.relatedConcepts.map((concept) => (
-              <div key={concept.term} className="rounded-card bg-lilac p-4">
-                <dt className="font-semibold text-lilac-ink">{concept.term}</dt>
-                <dd className="mt-1 text-meta">{concept.explanation}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <RelatedConcepts concepts={lesson.content.relatedConcepts} />
 
-        <section aria-labelledby="fontes" className="mt-10">
-          <h2 id="fontes" className="text-h3 font-semibold">
-            Fontes desta lição
-          </h2>
-          <p className="mt-1 text-meta text-ink-soft">Os números no texto levam à fonte correspondente. Cada fonte indica o que sustenta e seus limites.</p>
+        <LessonRecap titles={outline.map((s) => s.title)}>
+          <MarkReadButton lessonId={lesson.id} path={path} alreadyRead={Boolean(state?.readAt)} />
+        </LessonRecap>
+      </div>
+
+      <div className="mx-auto max-w-[820px]">
+        <LessonQuiz lessonId={lesson.id} path={path} questions={publicQuiz(quizSchema.parse(lesson.quiz))} alreadyUnderstood={Boolean(state?.understoodAt)} />
+      </div>
+
+      <div className="mx-auto max-w-[760px]">
+        <section aria-labelledby="fontes" className="mt-14">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full bg-sand text-sand-ink">
+              <Icon name="document" size={20} />
+            </span>
+            <h2 id="fontes" className="text-h3 font-semibold">
+              Fontes desta lição
+            </h2>
+          </div>
+          <p className="mt-2 text-meta text-ink-soft">Os números no texto levam à fonte correspondente. Cada fonte indica o que sustenta e seus limites.</p>
           <ol className="mt-4 flex flex-col gap-3">
             {lesson.sources.map((item, index) => (
               <li key={item.sourceId}>
@@ -112,20 +126,6 @@ export default async function LessonPage({ params }: { params: Params }) {
           </ol>
         </section>
 
-        <section className="mt-10 rounded-card border border-line bg-surface p-5">
-          <h2 className="text-lead font-semibold">Terminou a leitura?</h2>
-          <p className="mt-1 text-meta text-ink-soft">Registrar a leitura e acertar a verificação concluem a lição. Os pontos são dados uma única vez por atividade.</p>
-          <div className="mt-4">
-            <MarkReadButton lessonId={lesson.id} path={path} alreadyRead={Boolean(state?.readAt)} />
-          </div>
-        </section>
-      </div>
-
-      <div className="mx-auto max-w-[820px]">
-        <LessonQuiz lessonId={lesson.id} path={path} questions={publicQuiz(quizSchema.parse(lesson.quiz))} alreadyUnderstood={Boolean(state?.understoodAt)} />
-      </div>
-
-      <div className="mx-auto max-w-[720px]">
         <AskPanel kind="lesson" targetId={lesson.id} path={path} signedIn available={aiConfigured()} />
 
         {lesson.events.length ? (
