@@ -7,6 +7,10 @@ export type StructuredRequest<T> = {
   schema: ZodType<T>;
   schemaName: string;
   maxOutputTokens: number;
+  /** Longer limit for background work (event drafts); questions use the adapter default. */
+  timeoutMs?: number;
+  /** Automatic retries after a failure (adapter default when omitted). */
+  retries?: number;
 };
 
 export type StructuredResponse<T> = {

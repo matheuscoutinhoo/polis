@@ -77,7 +77,11 @@ export async function generateEventDraft(eventId: string): Promise<DraftResult> 
       input,
       schema: eventDraftOutputSchema,
       schemaName: "rascunho_acontecimento",
-      maxOutputTokens: Number(process.env.AI_DRAFT_MAX_OUTPUT_TOKENS ?? 6000),
+      // A full analysis is long, and reasoning models count their reasoning in this limit.
+      maxOutputTokens: Number(process.env.AI_DRAFT_MAX_OUTPUT_TOKENS ?? 16000),
+      // Drafts are prepared in the background or on an editor's request: they can take minutes, and the next search retries.
+      timeoutMs: Number(process.env.AI_DRAFT_TIMEOUT_MS ?? 240000),
+      retries: 0,
     });
     const { content, report } = validateEventDraft(response.data, evidence.byRef, catalog, {
       model: response.model,
@@ -111,6 +115,9 @@ export async function generateEventDraft(eventId: string): Promise<DraftResult> 
     await db.aiGeneration.create({ data: { purpose: "event_draft", model, status: "ERROR", errorCode: code, durationMs: Date.now() - started, eventId } }).catch(() => {});
     logger.warn("ai.event_draft_failed", { code });
     if (error instanceof AiUnavailableError) return { ok: false, error: "A geração de rascunhos com IA não está configurada neste ambiente (OPENAI_API_KEY ausente). Você pode redigir a análise manualmente." };
-    return { ok: false, error: "Não foi possível gerar o rascunho agora. O conteúdo publicado não foi afetado." };
+    // The cause (time limit, output limit, provider status) helps the editor and the search report.
+    const message = error instanceof AiFailureError ? error.message.trim() : "";
+    const cause = message ? ` Motivo: ${message.charAt(0).toLowerCase()}${message.slice(1)}${/[.!?]$/.test(message) ? "" : "."}` : "";
+    return { ok: false, error: `Não foi possível gerar o rascunho agora.${cause} O conteúdo publicado não foi afetado.` };
   }
 }

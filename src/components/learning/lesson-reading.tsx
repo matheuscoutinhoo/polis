@@ -3,6 +3,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { areaMeta, type Area } from "@/components/ui/topic";
 import { cn, formatPartialDate, formatShortDate, plural } from "@/lib/format";
 import type { HighlightKind } from "@/modules/learning/reading";
+import type { TermKind } from "@/modules/learning/terms";
 
 // Reading frame of a lesson: a header in the topic color, the outline of its
 // sections, the related concepts and the closing recap.
@@ -130,6 +131,38 @@ export function LessonOutline({ sections }: { sections: Array<{ id: string; titl
         ))}
       </ol>
     </nav>
+  );
+}
+
+/** Key to the marks in the text: concepts and words that open a definition, and literal words of the sources. */
+export function ReadingKey({ kinds, quotes }: { kinds: TermKind[]; quotes: boolean }) {
+  const concepts = kinds.includes("lesson") || kinds.includes("trail");
+  const words = kinds.includes("vocabulary");
+  if (!concepts && !words) return null;
+  return (
+    <div className="mt-6 rounded-card border border-dashed border-line px-4 py-3 md:px-5">
+      <p className="flex items-center gap-2 text-label font-semibold uppercase tracking-wider text-ink-soft">
+        <Icon name="info" size={16} className="text-action" /> Destaques do texto
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-meta text-ink-soft">
+        {concepts ? (
+          <li>
+            <span className="lesson-term-mark lesson-term-concept pointer-events-none font-semibold text-ink">conceito</span>: explicação de um conceito da trilha
+          </li>
+        ) : null}
+        {words ? (
+          <li>
+            <span className="lesson-term-mark lesson-term-word pointer-events-none font-semibold text-ink">palavra</span>: definição simples
+          </li>
+        ) : null}
+        {quotes ? (
+          <li>
+            <q className="lesson-q font-semibold text-ink">trecho</q>: palavras literais das fontes
+          </li>
+        ) : null}
+      </ul>
+      <p className="mt-1.5 text-meta text-ink-soft">Toque ou clique em um conceito ou em uma palavra destacada para abrir a definição.</p>
+    </div>
   );
 }
 

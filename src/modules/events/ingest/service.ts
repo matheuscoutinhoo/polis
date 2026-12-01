@@ -497,6 +497,15 @@ export async function listRecentIngestionRuns(take = 6) {
   return db.eventIngestionRun.findMany({ orderBy: { startedAt: "desc" }, take });
 }
 
+/** Latest search that read the feeds (scheduled or manual), for the update line of the public list. */
+export async function lastFinishedIngestion() {
+  return db.eventIngestionRun.findFirst({
+    where: { status: { in: ["SUCCESS", "PARTIAL"] }, finishedAt: { not: null } },
+    orderBy: { finishedAt: "desc" },
+    select: { finishedAt: true, published: true },
+  });
+}
+
 export function ingestionDetails(raw: unknown): IngestionDetails {
   const value = raw as Partial<IngestionDetails> | null;
   return { items: Array.isArray(value?.items) ? value.items : [], feedErrors: Array.isArray(value?.feedErrors) ? value.feedErrors : [] };

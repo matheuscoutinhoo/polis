@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { PreviewContinuation, SignupGate } from "@/components/auth/signup-gate";
 import { AskPanel } from "@/components/learning/ask-panel";
 import { FlagContent } from "@/components/learning/flag-content";
-import { LessonBlocks } from "@/components/learning/lesson-blocks";
+import { LessonBlocks, RichText } from "@/components/learning/lesson-blocks";
 import { LessonQuiz, MarkReadButton } from "@/components/learning/lesson-interactions";
-import { LessonHero, LessonOutline, LessonRecap, RelatedConcepts } from "@/components/learning/lesson-reading";
+import { LessonHero, LessonOutline, LessonRecap, ReadingKey, RelatedConcepts } from "@/components/learning/lesson-reading";
 import { ReadingProgress } from "@/components/learning/reading-progress";
 import { EvidenceBlock } from "@/components/polis/evidence-block";
 import { Icon } from "@/components/ui/icon";
@@ -14,10 +14,10 @@ import { type Area } from "@/components/ui/topic";
 import { formatDate } from "@/lib/format";
 import { getContentUser } from "@/lib/session";
 import { aiConfigured } from "@/modules/ai/provider";
-import { getLesson, getLessonTopics } from "@/modules/learning/catalog";
+import { getLesson, getLessonTopics, getTermLibrary } from "@/modules/learning/catalog";
 import { previewBlocks, publicQuiz, quizSchema } from "@/modules/learning/content";
 import { getLearnerSummary } from "@/modules/learning/progress";
-import { lessonSections } from "@/modules/learning/reading";
+import { prepareLessonReading } from "@/modules/learning/terms";
 
 type Params = Promise<{ modulo: string; licao: string }>;
 
@@ -31,12 +31,17 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function LessonPage({ params }: { params: Params }) {
   const { modulo, licao } = await params;
-  const [lesson, user] = await Promise.all([getLesson(modulo, licao), getContentUser()]);
+  const [lesson, user, library] = await Promise.all([getLesson(modulo, licao), getContentUser(), getTermLibrary()]);
   if (!lesson) notFound();
   const path = `/aprender/${modulo}/${licao}`;
   const siblings = lesson.module.lessons;
   const position = siblings.findIndex((l) => l.id === lesson.id);
   const area = lesson.module.area as Area;
+  // Visitors read the opening only, with the editorial vocabulary (the lesson concepts are part of the full lesson).
+  const reading = prepareLessonReading(
+    { intro: lesson.content.intro, blocks: user ? lesson.content.blocks : previewBlocks(lesson.content.blocks) },
+    { library, lessonHref: `/aprender/${lesson.module.slug}/${lesson.slug}`, lessonTitle: lesson.title, vocabularyOnly: !user },
+  );
 
   const header = (completed?: boolean) => (
     <>
@@ -54,7 +59,9 @@ export default async function LessonPage({ params }: { params: Params }) {
         objective={lesson.objective}
         completed={completed}
       />
-      <p className="lesson-lead mt-10 font-serif text-[1.25rem] leading-[2rem] md:text-[1.375rem] md:leading-[2.25rem]">{lesson.content.intro}</p>
+      <p className="lesson-lead mt-10 font-serif text-[1.25rem] leading-[2rem] md:text-[1.375rem] md:leading-[2.25rem]">
+        <RichText parts={reading.intro} />
+      </p>
     </>
   );
 
@@ -64,7 +71,8 @@ export default async function LessonPage({ params }: { params: Params }) {
       <article className="page-frame py-8 md:py-12">
         <div className="mx-auto max-w-[760px]">
           {header()}
-          <LessonBlocks blocks={previewBlocks(lesson.content.blocks)} numbers={new Map()} />
+          <ReadingKey kinds={reading.termKinds} quotes={reading.hasQuotes} />
+          <LessonBlocks sections={reading.sections} numbers={new Map()} />
           <PreviewContinuation />
           <SignupGate
             path={path}
@@ -83,17 +91,18 @@ export default async function LessonPage({ params }: { params: Params }) {
   const state = summary.progressByLesson.get(lesson.id);
   const numbers = new Map(lesson.sources.map((s, i) => [s.source.key, i + 1]));
   const sourceTitles = new Map(lesson.sources.map((s) => [s.source.key, s.source.title]));
-  const outline = lessonSections(lesson.content.blocks).flatMap((s) => (s.id && s.title ? [{ id: s.id, title: s.title, kinds: s.kinds }] : []));
+  const outline = reading.sections.flatMap((s) => (s.id && s.title ? [{ id: s.id, title: s.title, kinds: s.kinds }] : []));
   const previous = position > 0 ? siblings[position - 1] : null;
   const next = position < siblings.length - 1 ? siblings[position + 1] : null;
 
   return (
     <article className="page-frame py-8 md:py-12">
-      <ReadingProgress targetId={READING_PATH_ID} />
+      <ReadingProgress targetId={READING_PATH_ID} sections={outline} />
       <div className="mx-auto max-w-[760px]">
         {header(Boolean(state?.completedAt))}
         <LessonOutline sections={outline} />
-        <LessonBlocks id={READING_PATH_ID} blocks={lesson.content.blocks} numbers={numbers} sourceTitles={sourceTitles} />
+        <ReadingKey kinds={reading.termKinds} quotes={reading.hasQuotes} />
+        <LessonBlocks id={READING_PATH_ID} sections={reading.sections} numbers={numbers} sourceTitles={sourceTitles} />
 
         <RelatedConcepts concepts={lesson.content.relatedConcepts} />
 

@@ -107,6 +107,43 @@ export function pathModules(lessons: PathLessonInput[]): PathModuleNode[] {
   return nodes;
 }
 
+export type CatalogGroup = { stage: PathStageKey; slugs: string[] };
+
+const STAGE_ORDER: PathStageKey[] = ["FOUNDATIONS", "FAMILIAR", "OTHER_PERSPECTIVES", "PERSPECTIVES", "CONTEXT"];
+
+/**
+ * The catalog in the order of a path: each module once, in the stage where its
+ * first lesson appears. Modules outside the path (documentary gaps, without
+ * published lessons) close the group of their own stage.
+ */
+export function catalogGroups(path: LearningPath, modules: Array<{ slug: string; stage: PathLessonInput["stage"] }>): CatalogGroup[] {
+  const placed = new Set<string>();
+  const groups: CatalogGroup[] = [];
+  for (const step of path.steps) {
+    const slugs: string[] = [];
+    for (const lesson of step.lessons) {
+      if (placed.has(lesson.moduleSlug)) continue;
+      placed.add(lesson.moduleSlug);
+      slugs.push(lesson.moduleSlug);
+    }
+    if (slugs.length) groups.push({ stage: step.stage, slugs });
+  }
+  for (const mod of modules) {
+    if (placed.has(mod.slug)) continue;
+    placed.add(mod.slug);
+    const stage: PathStageKey =
+      mod.stage === "PERSPECTIVES" ? (groups.some((g) => g.stage === "OTHER_PERSPECTIVES") ? "OTHER_PERSPECTIVES" : "PERSPECTIVES") : mod.stage;
+    let group = groups.find((g) => g.stage === stage);
+    if (!group) {
+      group = { stage, slugs: [] };
+      groups.push(group);
+      groups.sort((a, b) => STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage));
+    }
+    group.slugs.push(mod.slug);
+  }
+  return groups;
+}
+
 export const STAGE_LABEL: Record<PathStageKey, { title: string; description: string }> = {
   FOUNDATIONS: { title: "Fundamentos em comum", description: "O ponto de partida compartilhado por todas as pessoas." },
   FAMILIAR: { title: "Temas próximos", description: "Perspectivas mais próximas das suas respostas, para começar por algo familiar." },

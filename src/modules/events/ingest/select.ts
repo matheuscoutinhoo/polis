@@ -37,12 +37,17 @@ const TITLE_RULES: Rule[] = [
 const AGENDA = /\b(participe|debate|debatem|discute|discutem|audiencia|seminario|sessao solene|homenage\w*|lanca|lancamento|celebra|comemora|palestra|webinar|inscricoes|ao vivo|assista|ouca|agenda)\b/;
 const STATEMENT = /\b(elogia|elogiam|critica|criticam|defende|defendem|cobra|cobram|pede|pedem|afirma|diz|dizem|avalia|alerta|lamenta|parabeniza|deseja|recebe)\b/;
 const MEDIA_TITLE = /^(audio|video|podcast|galeria|infografico|ao vivo)\b/;
+// Laws that honor someone, name a place, create a commemorative date or grant an honorary title change no rights or duties.
+const SYMBOLIC =
+  /\b(homenage\w*|denomina|da nome|confere (o )?titulo|dia nacional|dia estadual|semana nacional|mes nacional|ano nacional|data comemorativa|calendario (oficial|nacional)|patron[oa]|herois? da patria|heroinas? da patria|livro dos herois|capital nacional|utilidade publica|manifestacao da cultura nacional|patrimonio (cultural )?imaterial)\b/;
+// Awareness campaigns are public policies, but of smaller reach than most decisions: they come after them.
+const CAMPAIGN = /\bcampanhas? (permanentes? |nacional |nacionais )?(de|sobre|para) (conscientizacao|prevencao|sensibilizacao|valorizacao|incentivo)\b|\bconscientizacao\b/;
 
 export const MIN_RELEVANCE = 3;
 
 export type Relevance = { score: number; reasons: string[]; excluded: string | null };
 
-/** Relevance of a news item: decisions score; agendas, media and bare statements are excluded. */
+/** Relevance of a news item: decisions score; agendas, media, symbolic laws and bare statements are excluded. */
 export function relevance(title: string, paragraphs: string[]): Relevance {
   const t = normalize(title);
   if (MEDIA_TITLE.test(t)) return { score: 0, reasons: [], excluded: "áudio, vídeo ou galeria" };
@@ -59,9 +64,17 @@ export function relevance(title: string, paragraphs: string[]): Relevance {
     score += 1;
     reasons.push("segue para sanção ou promulgação");
   }
+  if (SYMBOLIC.test(t)) return { score, reasons, excluded: "lei simbólica: homenagem, nome, data comemorativa ou título honorífico" };
+  const campaign = CAMPAIGN.test(t);
+  if (campaign) {
+    score -= 3;
+    reasons.push("campanha de conscientização, de menor alcance");
+  }
   if (STATEMENT.test(t)) score -= 2;
   if (AGENDA.test(t) && score < 5) return { score, reasons, excluded: "agenda, debate ou evento, sem decisão" };
-  if (score < MIN_RELEVANCE) return { score, reasons, excluded: STATEMENT.test(t) ? "declaração, sem decisão registrada" : "sem decisão registrada" };
+  if (score < MIN_RELEVANCE) {
+    return { score, reasons, excluded: campaign ? "campanha de conscientização, de menor alcance" : STATEMENT.test(t) ? "declaração, sem decisão registrada" : "sem decisão registrada" };
+  }
   return { score, reasons, excluded: null };
 }
 

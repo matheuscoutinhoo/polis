@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { affinityIndexByCurrent, type QuestionnaireResult } from "@/modules/diagnostic/scoring";
 import { lessonContentSchema, type LessonContent } from "./content";
 import { buildLearningPath, type LearningPath, type PathLessonInput } from "./path";
+import { buildTermLibrary, type TermLibrary } from "./terms";
 
 export async function getCatalog() {
   return db.module.findMany({
@@ -101,4 +102,36 @@ export async function getLessonTopics(lessonId: string) {
     take: 5,
     select: { id: true, title: true, commentCount: true, forum: { select: { slug: true, title: true } } },
   });
+}
+
+const TERM_LIBRARY_TTL_MS = 10 * 60 * 1000;
+let termLibrary: { at: number; value: Promise<TermLibrary> } | null = null;
+
+/**
+ * Concepts of every published lesson plus the reading vocabulary, used to mark
+ * terms in lesson text. Built from the database and kept for a few minutes,
+ * since lessons only change with an editorial release.
+ */
+export function getTermLibrary(): Promise<TermLibrary> {
+  if (termLibrary && Date.now() - termLibrary.at < TERM_LIBRARY_TTL_MS) return termLibrary.value;
+  const value = db.lesson
+    .findMany({
+      where: { status: "PUBLISHED", module: { status: "PUBLISHED" } },
+      orderBy: [{ module: { number: "asc" } }, { number: "asc" }],
+      select: { slug: true, title: true, content: true, module: { select: { slug: true } } },
+    })
+    .then((lessons) =>
+      buildTermLibrary(
+        lessons.flatMap((lesson) => {
+          const content = lessonContentSchema.safeParse(lesson.content);
+          return content.success ? [{ href: `/aprender/${lesson.module.slug}/${lesson.slug}`, title: lesson.title, content: content.data }] : [];
+        }),
+      ),
+    );
+  termLibrary = { at: Date.now(), value };
+  // A failed load is not kept: the next request tries again.
+  value.catch(() => {
+    if (termLibrary?.value === value) termLibrary = null;
+  });
+  return value;
 }

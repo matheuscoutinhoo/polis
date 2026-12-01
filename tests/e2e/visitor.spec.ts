@@ -82,6 +82,22 @@ test("questionário obrigatório: a conta nova responde antes de acessar o conte
   await expect(page).toHaveURL(/#secao-/);
   await expect(page.getByRole("heading", { name: headings.at(-1)! })).toBeInViewport();
 
+  // On a phone, where the rail beside the text is hidden, a bar under the menu carries the section stations,
+  // checked as each section is read, and leads back to them.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(lessonPath);
+  const tracker = page.getByRole("navigation", { name: "Progresso da leitura" });
+  await expect(tracker).toBeHidden();
+  const sectionHeadings = page.locator("[data-lesson-section] h2");
+  await sectionHeadings.last().evaluate((heading) => heading.scrollIntoView({ block: "start" }));
+  await expect(tracker).toBeVisible();
+  const stations = tracker.getByRole("link");
+  await expect(stations).toHaveCount(headings.length);
+  await expect(stations.first()).toHaveAttribute("data-state", "read");
+  await stations.first().click();
+  await expect(sectionHeadings.first()).toBeInViewport();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   // "Já tenho conta" brings the person back to the same lesson, now complete.
   await signOut(page);
   await page.goto(lessonPath);

@@ -71,11 +71,31 @@ test("cadastro, questionário completo, resultado, primeira lição com XP sem d
   await expect(page.getByRole("list", { name: "Perspectivas", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continuar aprendendo" })).toBeVisible();
 
+  // The catalog follows the same choice and can switch it: the modules regroup by affinity and the order is saved.
+  await page.goto("/aprender");
+  const order = page.getByRole("group", { name: "Organizar a trilha" });
+  await expect(order.getByRole("button", { name: "Editorial" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Perspectivas", exact: true })).toBeVisible();
+  await order.getByRole("button", { name: "Por afinidade" }).click();
+  await expect(page.getByText("Ordem salva: a página inicial e o resultado seguem a mesma escolha.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Temas próximos" })).toBeVisible();
+  await page.reload();
+  await expect(order.getByRole("button", { name: "Por afinidade" })).toHaveAttribute("aria-pressed", "true");
+
   // First lesson of the path (common foundations for everyone).
   const first = MODULES.find((m) => m.stage === "FOUNDATIONS")!;
   const lesson = first.lessons[0];
   await page.goto(`/aprender/${first.slug}/${lesson.slug}`);
   await expect(page.getByRole("heading", { level: 1, name: lesson.title })).toBeVisible();
+  // A highlighted term opens its definition; Esc closes it.
+  const term = page.locator("[data-term]").first();
+  await term.click();
+  const definition = page.locator(`[id="${await term.getAttribute("data-term")}"]`);
+  await expect(definition).toBeVisible();
+  await expect(definition).toHaveAttribute("role", "dialog");
+  await expect(term).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(definition).toBeHidden();
   await page.getByRole("button", { name: "Concluí a leitura" }).click();
   await expect(page.getByText("+10 XP de aprendizado.")).toBeVisible();
 

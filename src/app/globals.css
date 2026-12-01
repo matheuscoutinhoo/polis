@@ -548,6 +548,198 @@
   }
 
   /*
+   * Highlighted terms (lesson-blocks.tsx): concepts get a lilac underline, words
+   * of the reading vocabulary a blue marker with a dotted line. Each one opens
+   * its definition (.term-pop, a popover in the top layer) and wraps with the line.
+   */
+  .lesson-term-mark {
+    border-radius: 4px;
+    margin: 0 -2px;
+    padding: 0 2px;
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.24em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 160ms var(--ease-polis),
+      text-decoration-color 160ms var(--ease-polis);
+  }
+  .lesson-term-mark[role="button"] {
+    cursor: pointer;
+  }
+  .lesson-term-mark:focus-visible {
+    outline-offset: 1px;
+  }
+  .lesson-term-concept {
+    text-decoration-color: color-mix(in oklab, var(--color-lilac-ink) 60%, transparent);
+  }
+  .lesson-term-concept[role="button"]:hover,
+  .lesson-term-concept:focus-visible,
+  .lesson-term-concept[aria-expanded="true"] {
+    background-color: var(--color-lilac);
+    text-decoration-color: var(--color-lilac-ink);
+  }
+  .lesson-term-word {
+    background-color: color-mix(in oklab, var(--color-blue-ink) 9%, var(--color-blue));
+    text-decoration-style: dotted;
+    text-decoration-color: var(--color-blue-ink);
+  }
+  .lesson-term-word[role="button"]:hover,
+  .lesson-term-word:focus-visible,
+  .lesson-term-word[aria-expanded="true"] {
+    background-color: color-mix(in oklab, var(--color-blue-ink) 20%, var(--color-blue));
+  }
+
+  /* Definition of a term: a sheet at the bottom on small screens; next to the word where anchoring is supported, centered otherwise. */
+  .term-pop {
+    inset: 0;
+    margin: auto;
+    width: min(380px, calc(100vw - 2rem));
+    height: fit-content;
+    max-height: min(70vh, 30rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem 1.125rem 1.125rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 18px 40px -16px rgb(38 59 66 / 0.35);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    font-style: normal;
+    font-weight: 400;
+    line-height: var(--text-body--line-height);
+    letter-spacing: normal;
+    text-align: left;
+  }
+  .term-pop:popover-open {
+    animation: polis-rise-in 200ms var(--ease-polis) both;
+  }
+  .term-pop::backdrop {
+    background: rgb(38 59 66 / 0.18);
+  }
+  .term-pop-close {
+    display: inline-flex;
+    height: 2.25rem;
+    width: 2.25rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    margin: -0.375rem -0.5rem -0.375rem 0;
+    border-radius: 999px;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  .term-pop-close:hover {
+    background: var(--color-line-soft);
+    color: var(--color-ink);
+  }
+  @media (max-width: 47.99rem) {
+    .term-pop {
+      inset: auto 0 0 0;
+      width: 100%;
+      max-width: none;
+      max-height: 70vh;
+      margin: 0;
+      border-width: 1px 0 0;
+      border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+      padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    }
+  }
+  @media (min-width: 48rem) {
+    .term-pop::backdrop {
+      background: transparent;
+    }
+    @supports (position-area: bottom) {
+      .term-pop {
+        inset: auto;
+        margin: 8px 0;
+        position-area: bottom span-right;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      }
+    }
+  }
+
+  /* Mobile reading tracker (ReadingProgress): stations checked as each section is read. */
+  .reading-tracker {
+    transition:
+      transform 220ms var(--ease-polis),
+      opacity 220ms var(--ease-polis),
+      visibility 0s linear 0s;
+  }
+  .reading-tracker[data-visible="false"] {
+    transform: translateY(-100%);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      transform 220ms var(--ease-polis),
+      opacity 220ms var(--ease-polis),
+      visibility 0s linear 220ms;
+  }
+  .tracker-station {
+    background: var(--color-surface);
+    border: 2px solid var(--color-control);
+    color: var(--color-white);
+    transition:
+      background-color 220ms var(--ease-polis),
+      border-color 220ms var(--ease-polis),
+      box-shadow 220ms var(--ease-polis);
+  }
+  /* A larger touch area around each station. */
+  .tracker-station::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+  .tracker-station svg {
+    opacity: 0;
+    transform: scale(0.4);
+    transition:
+      opacity 220ms var(--ease-polis),
+      transform 220ms var(--ease-polis);
+  }
+  .tracker-station[data-state="current"] {
+    border-color: var(--color-action);
+    box-shadow: 0 0 0 4px var(--color-selected);
+  }
+  .tracker-station[data-state="read"] {
+    background: var(--color-action);
+    border-color: var(--color-action);
+  }
+  .tracker-station[data-state="read"] svg {
+    opacity: 1;
+    transform: none;
+  }
+  .tracker-link {
+    background: var(--color-line);
+    transition: background-color 220ms var(--ease-polis);
+  }
+  .tracker-item:has(> [data-state="read"]) + .tracker-item > .tracker-link {
+    background: var(--color-action);
+  }
+
+  /* Horizontal lists scrolled by touch or trackpad, without a visible scrollbar. */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  /* Soft edges hint that the list continues sideways (small screens only, where it scrolls). */
+  .scroll-fade-x {
+    mask-image: linear-gradient(to right, transparent 0, #000 1rem, #000 calc(100% - 1.75rem), transparent 100%);
+  }
+  @media (min-width: 40rem) {
+    .scroll-fade-x {
+      mask-image: none;
+    }
+  }
+
+  /*
    * Questionnaire result: proximity rings fill on first paint (from --ring-from to
    * the final offset); ranges and the person's position slide when the compared
    * dimension changes; ranges based on editorial inference are striped.

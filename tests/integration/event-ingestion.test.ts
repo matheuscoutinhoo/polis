@@ -185,6 +185,8 @@ describe("busca automática de acontecimentos", () => {
     setAiProviderForTesting(fakeProvider({ fail: true }));
     const failed = await runEventIngestion({ trigger: "CLI", now: NOW, fetchImpl: stubFetch(FEEDS) });
     expect(failed).toMatchObject({ status: "PARTIAL", created: 0 });
+    // The report says why, so the cause (time limit, output limit, provider status) can be fixed.
+    expect(failed.details.items.find((item) => item.decision === "error")?.reason).toContain("Motivo: falha simulada.");
     expect(await db.event.count()).toBe(0);
     expect(await db.source.count()).toBe(0);
 

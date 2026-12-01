@@ -80,6 +80,18 @@ describe("seleção de notícias", () => {
     expect(relevance("Após debate, Senado aprova reforma do Código Eleitoral", []).excluded).toBeNull();
   });
 
+  it("deixa de fora leis simbólicas e põe campanhas de conscientização depois das decisões de maior alcance", () => {
+    expect(relevance("Lei homenageia legado dos poloneses no Brasil", []).excluded).toMatch(/simbólica/);
+    expect(relevance("Sancionada lei que institui o Dia Nacional do Agricultor Familiar", []).excluded).toMatch(/simbólica/);
+    const campaign = relevance("Sancionada lei que cria campanha de conscientização sobre os cânceres ginecológicos", []);
+    const law = relevance("Nova lei atualiza ECA para garantir educação básica obrigatória", []);
+    expect(campaign.excluded).toBeNull();
+    expect(law.score).toBeGreaterThan(campaign.score);
+    expect(relevance("Lei cria campanha permanente de prevenção de engasgos", []).excluded).toMatch(/campanha/);
+    // An election campaign is not an awareness campaign.
+    expect(relevance("Comissão aprova punição para deepfakes em campanha eleitoral", []).score).toBe(relevance("Comissão aprova punição para deepfakes nas eleições", []).score);
+  });
+
   it("classifica temas pelo título e pelo texto, com instituições quando nada se aplica", () => {
     expect(classifyThemes("Comissão aprova carga horária para Filosofia no ensino médio", ["Os estudantes terão aulas obrigatórias nas escolas."])).toEqual(["educacao"]);
     expect(classifyThemes("Comissão aprova punição para deepfakes em campanha eleitoral", [])).toEqual(["direitos-digitais", "instituicoes"]);

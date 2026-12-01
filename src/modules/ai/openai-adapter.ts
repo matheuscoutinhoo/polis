@@ -24,18 +24,30 @@ export class OpenAiAdapter implements AiProvider {
 
   async generate<T>(request: StructuredRequest<T>): Promise<StructuredResponse<T>> {
     try {
-      const response = await this.client.responses.parse({
-        model: this.model,
-        instructions: request.instructions,
-        input: request.input,
-        max_output_tokens: request.maxOutputTokens,
-        store: false,
-        ...(this.reasoningEffort ? { reasoning: { effort: this.reasoningEffort as "low" | "medium" | "high" } } : {}),
-        text: { format: zodTextFormat(request.schema as never, request.schemaName) },
-      });
+      const response = await this.client.responses.parse(
+        {
+          model: this.model,
+          instructions: request.instructions,
+          input: request.input,
+          max_output_tokens: request.maxOutputTokens,
+          store: false,
+          ...(this.reasoningEffort ? { reasoning: { effort: this.reasoningEffort as "low" | "medium" | "high" } } : {}),
+          text: { format: zodTextFormat(request.schema as never, request.schemaName) },
+        },
+        { timeout: request.timeoutMs ?? this.timeoutMs, ...(request.retries !== undefined ? { maxRetries: request.retries } : {}) },
+      );
       const parsed = response.output_parsed as T | null;
       if (!parsed) {
-        throw new AiFailureError("A resposta do modelo não seguiu o formato esperado.", "INVALID_OUTPUT");
+        // A response cut by the output limit is not parsed; say so, since a larger limit solves it.
+        const reason = response.status === "incomplete" ? response.incomplete_details?.reason : null;
+        throw new AiFailureError(
+          reason === "max_output_tokens"
+            ? "A resposta do modelo foi interrompida no limite de tokens de saída."
+            : reason
+              ? `A resposta do modelo ficou incompleta (${reason}).`
+              : "A resposta do modelo não seguiu o formato esperado.",
+          "INVALID_OUTPUT",
+        );
       }
       return {
         data: parsed,

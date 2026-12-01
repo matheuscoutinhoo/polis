@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SignupGate } from "@/components/auth/signup-gate";
 import { EventTimeline } from "@/components/polis/events";
+import { Icon } from "@/components/ui/icon";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/topic";
+import { formatDateTime, plural } from "@/lib/format";
 import { getContentUser } from "@/lib/session";
 import { aiConfigured } from "@/modules/ai/provider";
 import { eventContentSchema } from "@/modules/events/content";
-import { readIngestionSettings } from "@/modules/events/ingest/schedule";
+import { nextSlot, readIngestionSettings } from "@/modules/events/ingest/schedule";
+import { lastFinishedIngestion } from "@/modules/events/ingest/service";
 import { countPublishedEvents, listPublishedEvents } from "@/modules/events/service";
 import { EVENT_THEMES, isEventTheme } from "@/modules/events/themes";
 
@@ -39,6 +42,21 @@ function buildHref(theme: string | null, page: number) {
   return query ? `/acontecimentos?${query}` : "/acontecimentos";
 }
 
+/** When the list was last fed by the search of official news, and when it runs again. */
+function UpdateLine({ last, next }: { last: { finishedAt: Date | null; published: number } | null; next: Date }) {
+  return (
+    <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-ink-soft">
+      <span className="inline-flex items-center gap-1.5">
+        <Icon name="clock" size={16} className="flex-none text-action" />
+        {last?.finishedAt
+          ? `Última busca: ${formatDateTime(last.finishedAt)} · ${last.published ? plural(last.published, "acontecimento novo", "acontecimentos novos") : "nenhuma publicação nova"}`
+          : "A primeira busca automática ainda não foi feita"}
+      </span>
+      <span>Próxima busca: {formatDateTime(next)}</span>
+    </p>
+  );
+}
+
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ tema?: string; pagina?: string }> }) {
   const { tema, pagina } = await searchParams;
   const theme = isEventTheme(tema) ? tema : null;
@@ -68,11 +86,12 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const total = await countPublishedEvents(theme);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
-  const events = await listPublishedEvents({ theme, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE });
+  const [events, lastSearch] = await Promise.all([listPublishedEvents({ theme, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }), timesPerDay ? lastFinishedIngestion() : null]);
 
   return (
     <div className="page-frame py-8 md:py-12">
       <Intro timesPerDay={timesPerDay} />
+      {timesPerDay ? <UpdateLine last={lastSearch} next={nextSlot(new Date(), settings.hours, settings.timeZone)} /> : null}
 
       <nav aria-label="Filtrar por tema" className="mt-8 flex flex-wrap gap-2">
         <Link href="/acontecimentos" className="chip" aria-current={!theme ? "true" : undefined}>

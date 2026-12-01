@@ -20,6 +20,11 @@ function transitionName(...parts: string[]) {
   return `trilha-${parts.join("-").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 }
 
+/** Props of a <ViewTransition> that moves, enters and leaves only when the path order changes. */
+export function trailTransition(...parts: string[]) {
+  return { name: transitionName(...parts), enter: ENTER, exit: EXIT, update: MOVE, share: MOVE, default: "none" } as const;
+}
+
 /**
  * The path drawn as a flow of its contents: one station per module, in the
  * order the person will study it, with lesson progress. Stages only label the

@@ -95,6 +95,11 @@ function EditorialPolicy() {
           <strong>Lacunas declaradas.</strong> Quando o acervo não cobre um tema, a Polis registra a lacuna em vez de preencher com conhecimento não referenciado.
         </li>
         <li>
+          <strong>Vocabulário de leitura.</strong> Palavras pouco comuns nas lições (nomes históricos, instituições, siglas, como czar, AI-5 ou LDO) abrem uma definição simples,
+          escrita pela equipe e identificada como tal. Ela explica o sentido da palavra e não substitui as fontes da lição. Correntes políticas e conceitos em disputa não
+          entram no vocabulário: os destaques desses termos levam à explicação da própria lição, com fontes.
+        </li>
+        <li>
           <strong>Revisão humana.</strong> Lições e acontecimentos preparados pela equipe são revisados por administradores antes da publicação e mostram a data da última
           revisão. Acontecimentos da busca automática podem ser publicados antes dessa revisão, depois de verificações automáticas de fonte, e a página de cada um informa isso.
           Sinalizações de erro entram na fila de revisão.
@@ -389,6 +394,9 @@ export default async function SourcesAndMethodPage() {
               O resultado muda somente a ordem. Nenhuma lição, corrente ou fato é escondido, e o catálogo completo continua aberto. Cliques, leituras, quizzes e fóruns não alteram o
               resultado.
             </li>
+            <li>
+              A escolha entre a ordem editorial e a por afinidade pode ser feita na página do resultado ou no catálogo (“Organizar a trilha”), e vale para toda a Polis.
+            </li>
             <li>XP é concedido uma única vez por atividade (leitura, compreensão e conclusão de módulo). Errar o exercício não tira pontos e você pode tentar de novo.</li>
           </ol>
         </section>
@@ -409,7 +417,8 @@ export default async function SourcesAndMethodPage() {
             </li>
             <li>Textos de fontes e perguntas de usuários são tratados como dados, nunca como instruções. Respostas da IA são sempre identificadas como tal.</li>
             <li>
-              Duas vezes por dia, uma busca automática lê as notícias oficiais da Agência Senado e da Agência Câmara e seleciona decisões (aprovações, sanções, vetos). A IA
+              Duas vezes por dia, uma busca automática lê as notícias oficiais da Agência Senado e da Agência Câmara e seleciona decisões (aprovações, sanções, vetos), deixando
+              de fora leis simbólicas, como homenagens e datas comemorativas. A IA
               prepara a análise só com o texto da notícia; ela é publicada sem revisão prévia apenas se passar no portão de evidências e em verificações extras: fato central
               confirmado, nenhum número ou data ausente da notícia, nenhuma referência inventada e nenhuma recomendação. O que não passa fica como rascunho para revisão humana, e
               a página informa quando a análise ainda não foi revisada por uma pessoa.
