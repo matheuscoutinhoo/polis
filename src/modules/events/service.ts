@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { BRASILIA_TIME_ZONE, wallClock } from "@/lib/zoned-time";
 import { checkEventPublication, eventContentSchema, publicEventContent, EMPTY_EVENT_CONTENT, type EventContent } from "./content";
+import { RELATIVE_PERIODS, periodRange, type PeriodRange, type RelativePeriod } from "./periods";
 import { isEventTheme } from "./themes";
 
 const publicSourceSelect = {
@@ -21,10 +23,13 @@ const publicSourceSelect = {
   publisher: { select: { name: true, acronym: true } },
 } as const;
 
-export async function listPublishedEvents(options: { theme?: string | null; skip?: number; take?: number } = {}) {
-  const { theme, skip, take } = options;
+/** Filters of the public list: a theme and the dates of the events (see periods.ts). */
+export type PublishedEventsFilter = { theme?: string | null; range?: PeriodRange | null };
+
+export async function listPublishedEvents(options: PublishedEventsFilter & { skip?: number; take?: number } = {}) {
+  const { skip, take, ...filter } = options;
   return db.event.findMany({
-    where: publishedWhere(theme),
+    where: publishedWhere(filter),
     orderBy: [{ eventDate: "desc" }, { publishedAt: "desc" }],
     skip,
     take,
@@ -45,12 +50,47 @@ export async function listPublishedEvents(options: { theme?: string | null; skip
   });
 }
 
-function publishedWhere(theme?: string | null) {
-  return { status: "PUBLISHED" as const, isDemo: false, ...(theme && isEventTheme(theme) ? { themes: { has: theme } } : {}) };
+function publishedWhere({ theme, range }: PublishedEventsFilter = {}) {
+  return {
+    status: "PUBLISHED" as const,
+    isDemo: false,
+    ...(theme && isEventTheme(theme) ? { themes: { has: theme } } : {}),
+    ...(range ? { eventDate: { gte: range.from, lt: range.to } } : {}),
+  };
 }
 
-export async function countPublishedEvents(theme?: string | null) {
-  return db.event.count({ where: publishedWhere(theme) });
+export async function countPublishedEvents(filter: PublishedEventsFilter = {}) {
+  return db.event.count({ where: publishedWhere(filter) });
+}
+
+export type PeriodCounts = { all: number; periods: Record<RelativePeriod, number>; years: Array<{ year: number; count: number }> };
+
+/**
+ * Published events in each option of the period filter, within the theme when
+ * one is chosen: any date, the relative periods and each earlier year that has
+ * events. The years come from every theme, so the options stay the same when
+ * the theme changes (a year may then show zero).
+ */
+export async function countPublishedEventsByPeriod(theme: string | null, now = new Date()): Promise<PeriodCounts> {
+  const themeKey = theme && isEventTheme(theme) ? theme : "";
+  const [all, relative, years] = await Promise.all([
+    countPublishedEvents({ theme }),
+    Promise.all(RELATIVE_PERIODS.map((period) => countPublishedEvents({ theme, range: periodRange(period.key, now) }))),
+    // "eventDate" holds UTC (timestamp without time zone): read it as UTC, then take the year in Brasília.
+    db.$queryRaw<Array<{ year: number; matching: bigint }>>`
+      SELECT CAST(date_part('year', ("eventDate" AT TIME ZONE 'UTC') AT TIME ZONE ${BRASILIA_TIME_ZONE}) AS integer) AS year,
+             COUNT(*) FILTER (WHERE ${themeKey} = '' OR ${themeKey} = ANY ("themes")) AS matching
+      FROM events
+      WHERE status = 'PUBLISHED' AND "isDemo" = false
+      GROUP BY 1
+      ORDER BY 1 DESC`,
+  ]);
+  const currentYear = wallClock(now).year;
+  return {
+    all,
+    periods: Object.fromEntries(RELATIVE_PERIODS.map((period, index) => [period.key, relative[index]])) as Record<RelativePeriod, number>,
+    years: years.filter((row) => row.year < currentYear).map((row) => ({ year: row.year, count: Number(row.matching) })),
+  };
 }
 
 export async function getPublishedEvent(slug: string) {

@@ -1,6 +1,8 @@
 // When the automatic search runs. Pure functions (no database), so the
 // instrumentation hook can read the settings without loading the server code.
 
+import { BRASILIA_TIME_ZONE, wallClock, zonedInstant } from "@/lib/zoned-time";
+
 export type IngestionSettings = {
   /** Scheduler on in this process: production by default, EVENTS_AUTO_FETCH=on|off overrides. */
   enabled: boolean;
@@ -13,7 +15,7 @@ export type IngestionSettings = {
 };
 
 const DEFAULT_HOURS = [7, 19];
-const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
+const DEFAULT_TIME_ZONE = BRASILIA_TIME_ZONE;
 
 function boundedInt(raw: string | undefined, fallback: number, min: number, max: number): number {
   const value = Number.parseInt(raw ?? "", 10);
@@ -49,40 +51,6 @@ export function readIngestionSettings(env: Record<string, string | undefined> = 
     maxPublished: boundedInt(env.EVENTS_FETCH_MAX, 3, 1, 10),
     windowHours: boundedInt(env.EVENTS_FETCH_WINDOW_HOURS, 36, 6, 168),
   };
-}
-
-/** Wall-clock fields of `date` in `timeZone`. */
-function wallClock(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(date);
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute"), second: get("second") };
-}
-
-function offsetMs(date: Date, timeZone: string): number {
-  const w = wallClock(date, timeZone);
-  return Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second) - Math.floor(date.getTime() / 1000) * 1000;
-}
-
-/** Instant of a wall-clock time in `timeZone` (day may overflow; Date.UTC normalizes it). */
-function zonedInstant(year: number, month: number, day: number, hour: number, timeZone: string): Date {
-  const guess = Date.UTC(year, month - 1, day, hour);
-  const first = guess - offsetMs(new Date(guess), timeZone);
-  return new Date(guess - offsetMs(new Date(first), timeZone));
-}
-
-/** "AAAA-MM-DD" of `date` in `timeZone`. */
-export function localDate(date: Date, timeZone = DEFAULT_TIME_ZONE): string {
-  const w = wallClock(date, timeZone);
-  return `${w.year}-${String(w.month).padStart(2, "0")}-${String(w.day).padStart(2, "0")}`;
 }
 
 function slotsAround(now: Date, hours: number[], timeZone: string): Date[] {

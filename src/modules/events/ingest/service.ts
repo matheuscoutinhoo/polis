@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { formatDate, formatPartialDate, plural } from "@/lib/format";
 import { logger } from "@/lib/logger";
+import { localDate } from "@/lib/zoned-time";
 import { generateEventDraft } from "@/modules/ai/event-draft";
 import { aiConfigured } from "@/modules/ai/provider";
 import type { DraftReport } from "@/modules/ai/reference-check";
@@ -10,7 +11,7 @@ import { attachSourceToEvent, createEventDraft, evaluatePublication, publishEven
 import { autoPublishProblems } from "./audit";
 import { NEWS_FEEDS, type NewsFeed } from "./feeds";
 import { itemParagraphs, parseRss, type RssItem } from "./rss";
-import { isRunDue, latestSlot, localDate, readIngestionSettings, type IngestionSettings } from "./schedule";
+import { isRunDue, latestSlot, readIngestionSettings, type IngestionSettings } from "./schedule";
 import { classifyThemes, extractIdentifiers, relevance, SAME_STORY_SIMILARITY, titleSimilarity } from "./select";
 
 // Automatic search of official news (twice a day by default; see schedule.ts):

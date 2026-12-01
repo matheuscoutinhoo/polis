@@ -82,6 +82,16 @@ test("cadastro, questionário completo, resultado, primeira lição com XP sem d
   await page.reload();
   await expect(order.getByRole("button", { name: "Por afinidade" })).toHaveAttribute("aria-pressed", "true");
 
+  // Events can be filtered by period (the date of each event, in Brasília time); each option shows how many it has.
+  await page.goto("/acontecimentos");
+  const periods = page.getByRole("navigation", { name: "Filtrar por período" });
+  await expect(periods.getByRole("link", { name: /^Todas as datas/ })).toHaveAttribute("aria-current", "true");
+  await periods.getByRole("link", { name: /^2025/ }).click();
+  await expect(page).toHaveURL(/periodo=2025/);
+  await expect(periods.getByRole("link", { name: /^2025/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("heading", { name: /^Lei 15\.100\/2025/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Eleições gerais de 2026/ })).toHaveCount(0);
+
   // First lesson of the path (common foundations for everyone).
   const first = MODULES.find((m) => m.stage === "FOUNDATIONS")!;
   const lesson = first.lessons[0];

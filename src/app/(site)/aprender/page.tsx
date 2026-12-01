@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignupGate } from "@/components/auth/signup-gate";
 import { CatalogTrail, type CatalogMode } from "@/components/learning/catalog-trail";
+import { ChipScroller, FilterCount } from "@/components/ui/filter-chips";
 import { Icon } from "@/components/ui/icon";
 import { ProgressBar } from "@/components/ui/progress";
 import { EmptyState, TopicIcon, areaFromSlug, areaMeta, type Area } from "@/components/ui/topic";
@@ -15,15 +16,7 @@ import { getLearnerSummary } from "@/modules/learning/progress";
 
 export const metadata: Metadata = { title: "Aprender" };
 
-function FilterCount({ value, active }: { value: number; active: boolean }) {
-  return (
-    <span className={cn("min-w-6 rounded-full px-1.5 text-center text-meta font-semibold text-ink-soft", active ? "bg-surface" : "bg-line-soft")}>
-      <span className="sr-only">(</span>
-      {value}
-      <span className="sr-only"> {value === 1 ? "módulo" : "módulos"})</span>
-    </span>
-  );
-}
+const MODULE_UNIT = ["módulo", "módulos"] as const;
 
 function Intro() {
   return (
@@ -127,39 +120,33 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
         affinityAvailable={paths.AFFINITY !== null}
         unavailableReason={unavailableReason}
         filters={
-          // `relative` keeps the absolutely positioned sr-only counts inside the scroller's clip; touch scrolling stays, the scrollbar is hidden.
-          <nav
-            aria-label="Filtrar por tema"
-            className="scrollbar-none scroll-fade-x relative -mx-4 mt-6 overflow-x-auto overscroll-x-contain px-4 pb-1 min-[400px]:-mx-5 min-[400px]:px-5 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0"
-          >
-            <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-              <Link href="/aprender" className="chip gap-2 pl-2" aria-current={!area ? "true" : undefined}>
-                <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-full", !area ? "bg-surface text-action" : "bg-line-soft text-ink-soft")} aria-hidden="true">
-                  <Icon name="grid" size={16} />
-                </span>
-                Todos os temas
-                <FilterCount value={modules.length} active={!area} />
-              </Link>
-              {areas.map((key) => {
-                const meta = areaMeta[key];
-                const active = area === key;
-                return (
-                  <Link
-                    key={key}
-                    href={`/aprender?tema=${meta.slug}`}
-                    aria-current={active ? "true" : undefined}
-                    className={cn("chip gap-2 pl-2", active && `${meta.bg} ${meta.border} font-semibold text-ink`)}
-                  >
-                    <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-full", active ? "bg-surface" : meta.bg, meta.ink)} aria-hidden="true">
-                      <Icon name={meta.icon} size={16} />
-                    </span>
-                    {meta.label}
-                    <FilterCount value={modules.filter((m) => m.area === key).length} active={active} />
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
+          <ChipScroller label="Filtrar por tema" className="mt-6">
+            <Link href="/aprender" className="chip gap-2 pl-2" aria-current={!area ? "true" : undefined}>
+              <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-full", !area ? "bg-surface text-action" : "bg-line-soft text-ink-soft")} aria-hidden="true">
+                <Icon name="grid" size={16} />
+              </span>
+              Todos os temas
+              <FilterCount value={modules.length} active={!area} unit={MODULE_UNIT} />
+            </Link>
+            {areas.map((key) => {
+              const meta = areaMeta[key];
+              const active = area === key;
+              return (
+                <Link
+                  key={key}
+                  href={`/aprender?tema=${meta.slug}`}
+                  aria-current={active ? "true" : undefined}
+                  className={cn("chip gap-2 pl-2", active && `${meta.bg} ${meta.border} font-semibold text-ink`)}
+                >
+                  <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-full", active ? "bg-surface" : meta.bg, meta.ink)} aria-hidden="true">
+                    <Icon name={meta.icon} size={16} />
+                  </span>
+                  {meta.label}
+                  <FilterCount value={modules.filter((m) => m.area === key).length} active={active} unit={MODULE_UNIT} />
+                </Link>
+              );
+            })}
+          </ChipScroller>
         }
       />
 

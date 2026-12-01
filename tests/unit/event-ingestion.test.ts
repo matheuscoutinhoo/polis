@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { localDate } from "@/lib/zoned-time";
 import type { DraftReport } from "@/modules/ai/reference-check";
 import { EMPTY_EVENT_CONTENT, type EventContent } from "@/modules/events/content";
 import { autoPublishProblems } from "@/modules/events/ingest/audit";
 import { itemParagraphs, parseRss } from "@/modules/events/ingest/rss";
-import { isRunDue, latestSlot, localDate, nextSlot, readIngestionSettings } from "@/modules/events/ingest/schedule";
+import { isRunDue, latestSlot, nextSlot, readIngestionSettings } from "@/modules/events/ingest/schedule";
 import { classifyThemes, extractIdentifiers, relevance, titleSimilarity } from "@/modules/events/ingest/select";
 
 const SENADO = `<?xml version="1.0" encoding="utf-8" ?>

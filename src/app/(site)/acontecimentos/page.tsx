@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { SignupGate } from "@/components/auth/signup-gate";
 import { EventTimeline } from "@/components/polis/events";
-import { Icon } from "@/components/ui/icon";
+import { ChipScroller, FilterCount } from "@/components/ui/filter-chips";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/topic";
 import { formatDateTime, plural } from "@/lib/format";
@@ -11,12 +13,16 @@ import { aiConfigured } from "@/modules/ai/provider";
 import { eventContentSchema } from "@/modules/events/content";
 import { nextSlot, readIngestionSettings } from "@/modules/events/ingest/schedule";
 import { lastFinishedIngestion } from "@/modules/events/ingest/service";
-import { countPublishedEvents, listPublishedEvents } from "@/modules/events/service";
-import { EVENT_THEMES, isEventTheme } from "@/modules/events/themes";
+import { RELATIVE_PERIODS, isRelativePeriod, parseEventPeriod, periodDates, periodRange, periodWords, type EventPeriod } from "@/modules/events/periods";
+import { countPublishedEvents, countPublishedEventsByPeriod, listPublishedEvents, type PeriodCounts } from "@/modules/events/service";
+import { EVENT_THEMES, THEME_LABEL, isEventTheme } from "@/modules/events/themes";
 
 export const metadata: Metadata = { title: "Acontecimentos" };
 
 const PAGE_SIZE = 20;
+const EVENT_UNIT = ["acontecimento", "acontecimentos"] as const;
+
+type Filters = { theme: string | null; period: EventPeriod | null };
 
 function Intro({ timesPerDay }: { timesPerDay: number }) {
   const frequency = timesPerDay === 1 ? "uma vez por dia" : timesPerDay === 2 ? "duas vezes por dia" : `${timesPerDay} vezes por dia`;
@@ -34,8 +40,9 @@ function Intro({ timesPerDay }: { timesPerDay: number }) {
   );
 }
 
-function buildHref(theme: string | null, page: number) {
+function buildHref({ theme, period }: Filters, page = 1) {
   const search = new URLSearchParams();
+  if (period) search.set("periodo", period);
   if (theme) search.set("tema", theme);
   if (page > 1) search.set("pagina", String(page));
   const query = search.toString();
@@ -57,9 +64,112 @@ function UpdateLine({ last, next }: { last: { finishedAt: Date | null; published
   );
 }
 
-export default async function EventsPage({ searchParams }: { searchParams: Promise<{ tema?: string; pagina?: string }> }) {
-  const { tema, pagina } = await searchParams;
-  const theme = isEventTheme(tema) ? tema : null;
+/** A labeled row of filter chips; the label is visual, the chips carry the name of the filter. */
+function FilterRow({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+      <p aria-hidden="true" className="flex flex-none items-center gap-2 text-label font-semibold uppercase tracking-wider text-ink-soft sm:w-24 sm:pt-3.5">
+        <Icon name={icon} size={16} className="flex-none text-action" />
+        {title}
+      </p>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+function FilterChip({ href, active, count, children }: { href: string; active: boolean; count?: number; children: ReactNode }) {
+  return (
+    <Link href={href} className="chip gap-2" aria-current={active ? "true" : undefined}>
+      {children}
+      {count === undefined ? null : <FilterCount value={count} active={active} unit={EVENT_UNIT} />}
+    </Link>
+  );
+}
+
+/** How many events the list shows and which filters produce it. */
+function ListSummary({ total, filters, now }: { total: number; filters: Filters; now: Date }) {
+  const { theme, period } = filters;
+  const parts = [
+    period ? (isRelativePeriod(period) ? `${periodWords(period).label}: ${periodDates(period, now)}` : period) : null,
+    theme ? THEME_LABEL[theme] : null,
+  ].filter((part): part is string => Boolean(part));
+  const count = <span className="font-semibold text-ink">{plural(total, "acontecimento", "acontecimentos")}</span>;
+  if (!parts.length) {
+    return (
+      <p className="mt-6 border-t border-line-soft pt-4 text-meta text-ink-soft">
+        {count} publicados, do mais recente ao mais antigo
+      </p>
+    );
+  }
+  return (
+    <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line-soft pt-4 text-meta text-ink-soft">
+      {count}
+      {parts.map((part) => (
+        <span key={part} className="inline-flex items-center gap-2">
+          <span aria-hidden="true">·</span>
+          {part}
+        </span>
+      ))}
+      <Link href="/acontecimentos" className="text-link ml-1 inline-flex items-center gap-1">
+        <Icon name="close" size={14} className="flex-none" />
+        Limpar filtros
+      </Link>
+    </p>
+  );
+}
+
+/** Nothing in the chosen period or theme: point to the closest wider period that has events. */
+function EmptyList({ filters, counts, nextSearch }: { filters: Filters; counts: PeriodCounts; nextSearch: Date | null }) {
+  const { theme, period } = filters;
+  const themeLabel = theme ? THEME_LABEL[theme] : null;
+  const title = period
+    ? `Nenhum acontecimento ${themeLabel ? `de ${themeLabel} ` : ""}${periodWords(period).during}`
+    : theme
+      ? "Nenhum acontecimento publicado neste tema"
+      : "Nenhum acontecimento publicado ainda";
+  const after = period && isRelativePeriod(period) ? RELATIVE_PERIODS.findIndex((p) => p.key === period) + 1 : RELATIVE_PERIODS.length;
+  const wider = RELATIVE_PERIODS.slice(after).find((p) => counts.periods[p.key] > 0);
+  const suggestions: Array<{ href: string; label: string }> = [];
+  if (wider) suggestions.push({ href: buildHref({ theme, period: wider.key }), label: `Ver acontecimentos ${wider.of} (${counts.periods[wider.key]})` });
+  else if (period && counts.all > 0) suggestions.push({ href: buildHref({ theme, period: null }), label: `Ver todas as datas (${counts.all})` });
+  if (theme) suggestions.push({ href: buildHref({ theme: null, period }), label: "Ver todos os temas" });
+  const soon = period === "hoje" || period === "semana" ? nextSearch : null;
+  const widerExists = Boolean(wider) || (period !== null && counts.all > 0);
+  const hint = soon
+    ? `Novas decisões entram pela busca automática de notícias oficiais; a próxima é em ${formatDateTime(soon)}.`
+    : widerExists
+      ? theme
+        ? "Tente um período mais amplo ou outro tema."
+        : "Tente um período mais amplo."
+      : theme
+        ? `Ainda não há acontecimentos de ${themeLabel} publicados; veja os outros temas.`
+        : "Os acontecimentos aparecem aqui assim que forem publicados.";
+  return (
+    <EmptyState
+      icon="event"
+      title={title}
+      action={
+        suggestions.length ? (
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((suggestion) => (
+              <Link key={suggestion.href} href={suggestion.href} className="btn btn-secondary btn-sm">
+                {suggestion.label}
+              </Link>
+            ))}
+          </div>
+        ) : null
+      }
+    >
+      <p>{hint}</p>
+    </EmptyState>
+  );
+}
+
+export default async function EventsPage({ searchParams }: { searchParams: Promise<{ tema?: string; periodo?: string; pagina?: string }> }) {
+  const { tema, periodo, pagina } = await searchParams;
+  const now = new Date();
+  const filters: Filters = { theme: isEventTheme(tema) ? tema : null, period: parseEventPeriod(periodo, now) };
+  const { theme, period } = filters;
   const requestedPage = Math.max(1, Number.parseInt(pagina ?? "1", 10) || 1);
   const user = await getContentUser();
   const settings = readIngestionSettings();
@@ -71,7 +181,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <div className="page-frame py-8 md:py-12">
         <Intro timesPerDay={timesPerDay} />
         <SignupGate
-          path={theme ? `/acontecimentos?tema=${theme}` : "/acontecimentos"}
+          path={buildHref(filters)}
           eyebrow="Acesso com conta"
           title="Crie uma conta para acompanhar os acontecimentos"
           perks={["Todos os acontecimentos explicados", "Situação atual e etapas", "Impactos e argumentos atribuídos", "Fontes oficiais e discussões"]}
@@ -83,28 +193,64 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  const total = await countPublishedEvents(theme);
+  const range = period ? periodRange(period, now) : null;
+  const counts = await countPublishedEventsByPeriod(theme, now);
+  const total = !period ? counts.all : isRelativePeriod(period) ? counts.periods[period] : await countPublishedEvents({ theme, range });
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
-  const [events, lastSearch] = await Promise.all([listPublishedEvents({ theme, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }), timesPerDay ? lastFinishedIngestion() : null]);
+  const [events, lastSearch] = await Promise.all([
+    listPublishedEvents({ theme, range, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    timesPerDay ? lastFinishedIngestion() : null,
+  ]);
+  const nextSearch = timesPerDay ? nextSlot(now, settings.hours, settings.timeZone) : null;
+
+  // Earlier years with events, plus a year asked for in the address that has none.
+  const years = [...counts.years];
+  if (period && !isRelativePeriod(period) && !years.some((y) => String(y.year) === period)) {
+    years.push({ year: Number(period), count: 0 });
+    years.sort((a, b) => b.year - a.year);
+  }
 
   return (
     <div className="page-frame py-8 md:py-12">
       <Intro timesPerDay={timesPerDay} />
-      {timesPerDay ? <UpdateLine last={lastSearch} next={nextSlot(new Date(), settings.hours, settings.timeZone)} /> : null}
+      {nextSearch ? <UpdateLine last={lastSearch} next={nextSearch} /> : null}
 
-      <nav aria-label="Filtrar por tema" className="mt-8 flex flex-wrap gap-2">
-        <Link href="/acontecimentos" className="chip" aria-current={!theme ? "true" : undefined}>
-          Todos os temas
-        </Link>
-        {EVENT_THEMES.map((t) => (
-          <Link key={t.key} href={`/acontecimentos?tema=${t.key}`} className="chip" aria-current={theme === t.key ? "true" : undefined}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="mt-8 flex flex-col gap-3 sm:gap-2">
+        <FilterRow icon="event" title="Período">
+          <ChipScroller label="Filtrar por período">
+            <FilterChip href={buildHref({ theme, period: null })} active={!period} count={counts.all}>
+              Todas as datas
+            </FilterChip>
+            {RELATIVE_PERIODS.map((option) => (
+              <FilterChip key={option.key} href={buildHref({ theme, period: option.key })} active={period === option.key} count={counts.periods[option.key]}>
+                {option.label}
+              </FilterChip>
+            ))}
+            {years.map(({ year, count }) => (
+              <FilterChip key={year} href={buildHref({ theme, period: String(year) as EventPeriod })} active={period === String(year)} count={count}>
+                {year}
+              </FilterChip>
+            ))}
+          </ChipScroller>
+        </FilterRow>
+        <FilterRow icon="grid" title="Tema">
+          <ChipScroller label="Filtrar por tema">
+            <FilterChip href={buildHref({ theme: null, period })} active={!theme}>
+              Todos os temas
+            </FilterChip>
+            {EVENT_THEMES.map((option) => (
+              <FilterChip key={option.key} href={buildHref({ theme: option.key, period })} active={theme === option.key}>
+                {option.label}
+              </FilterChip>
+            ))}
+          </ChipScroller>
+        </FilterRow>
+      </div>
 
-      <div className="mt-10 max-w-5xl">
+      <ListSummary total={total} filters={filters} now={now} />
+
+      <div className="mt-8 max-w-5xl">
         {events.length ? (
           <>
             <EventTimeline
@@ -122,18 +268,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                 };
               })}
             />
-            <Pagination page={page} totalPages={totalPages} hrefFor={(p) => buildHref(theme, p)} label="Páginas de acontecimentos" />
+            <Pagination page={page} totalPages={totalPages} hrefFor={(p) => buildHref(filters, p)} label="Páginas de acontecimentos" />
           </>
         ) : (
-          <EmptyState icon="event" title="Nenhum acontecimento publicado neste tema">
-            <p>
-              Veja{" "}
-              <Link href="/acontecimentos" className="text-link">
-                todos os temas
-              </Link>{" "}
-              ou explore as lições do catálogo.
-            </p>
-          </EmptyState>
+          <EmptyList filters={filters} counts={counts} nextSearch={nextSearch} />
         )}
       </div>
     </div>
