@@ -3,15 +3,18 @@ import Link from "next/link";
 import { SignupGate } from "@/components/auth/signup-gate";
 import { ParticipantLabel } from "@/components/community/community-ui";
 import { LinkButton } from "@/components/ui/button";
+import { FilterCount } from "@/components/ui/filter-chips";
 import { Icon } from "@/components/ui/icon";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, IconChip } from "@/components/ui/topic";
 import { formatDate, plural } from "@/lib/format";
 import { getContentUser } from "@/lib/session";
 import { CATEGORY_LABEL, FORUM_CATEGORIES } from "@/modules/community/rules";
-import { listFollowedForums, listForums, recentFromFollowed } from "@/modules/community/service";
+import { countForumsByCategory, listFollowedForums, listForums, recentFromFollowed } from "@/modules/community/service";
 
 export const metadata: Metadata = { title: "Comunidade" };
+
+const FORUM_UNIT = ["fórum", "fóruns"] as const;
 
 type SearchParams = Promise<{ q?: string; categoria?: string; pagina?: string }>;
 
@@ -66,11 +69,15 @@ export default async function CommunityPage({ searchParams }: { searchParams: Se
     );
   }
 
-  const [{ forums, totalPages }, followed, recent] = await Promise.all([
+  const [{ forums, totalPages }, followed, recent, categoryCounts] = await Promise.all([
     listForums({ q: q || undefined, category, page }),
     listFollowedForums(user.id),
     recentFromFollowed(user.id, 6),
+    countForumsByCategory(q || undefined),
   ]);
+  // Categories without forums stay hidden until they have one; the chosen one always shows.
+  const categories = FORUM_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.key] ?? 0 })).filter((c) => c.count > 0 || c.key === category);
+  const matching = Object.values(categoryCounts).reduce((sum, count) => sum + count, 0);
 
   return (
     <div className="page-frame py-8 md:py-12">
@@ -97,16 +104,20 @@ export default async function CommunityPage({ searchParams }: { searchParams: Se
             </button>
           </form>
 
-          <nav aria-label="Filtrar por categoria" className="mt-4 flex flex-wrap gap-2">
-            <Link href={buildHref({ q })} className="chip" aria-current={!category ? "page" : undefined}>
-              Todas
-            </Link>
-            {FORUM_CATEGORIES.map((c) => (
-              <Link key={c.key} href={buildHref({ q, categoria: c.key })} className="chip" aria-current={category === c.key ? "page" : undefined}>
-                {c.label}
+          {categories.length ? (
+            <nav aria-label="Filtrar por categoria" className="mt-4 flex flex-wrap gap-2">
+              <Link href={buildHref({ q })} className="chip gap-2" aria-current={!category ? "page" : undefined}>
+                Todas
+                <FilterCount value={matching} active={!category} unit={FORUM_UNIT} />
               </Link>
-            ))}
-          </nav>
+              {categories.map((c) => (
+                <Link key={c.key} href={buildHref({ q, categoria: c.key })} className="chip gap-2" aria-current={category === c.key ? "page" : undefined}>
+                  {c.label}
+                  <FilterCount value={c.count} active={category === c.key} unit={FORUM_UNIT} />
+                </Link>
+              ))}
+            </nav>
+          ) : null}
 
           {forums.length === 0 ? (
             <div className="mt-6">

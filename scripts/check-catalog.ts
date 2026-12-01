@@ -13,6 +13,7 @@ import { PUBLISHERS } from "../prisma/seed-data/publishers";
 import { ALL_SOURCES } from "../prisma/seed-data/sources";
 import type { SeedModule } from "../prisma/seed-data/lessons/types";
 import { checkEventPublication, LIST_SECTIONS } from "../src/modules/events/content";
+import { allLegalRefs } from "../src/modules/events/procedure";
 import { isEventTheme } from "../src/modules/events/themes";
 import { checkSourceUrl } from "../src/modules/sources/url-policy";
 
@@ -81,7 +82,7 @@ async function main() {
     const check = checkEventPublication(event.content, valid);
     for (const blocking of check.blocking) fail(`${label}: ${blocking}`);
     for (const omitted of check.omitted) fail(`${label}: ${omitted.section}[${omitted.index}] ${omitted.reason}`);
-    const used = new Set<string>([...event.content.summary.sources, ...event.content.context.sources, ...event.content.status.sources]);
+    const used = new Set<string>([...event.content.summary.sources, ...event.content.context.sources, ...event.content.status.sources, ...(event.content.procedure?.sources ?? [])]);
     for (const section of LIST_SECTIONS) for (const item of event.content[section]) item.sources.forEach((k) => used.add(k));
     const unused = event.sourceKeys.filter((k) => !used.has(k));
     if (unused.length) console.log(`  aviso ${label}: fontes vinculadas mas não citadas: ${unused.join(", ")}`);
@@ -110,6 +111,13 @@ async function main() {
     } else if (!event.lessons.some((l) => `${l.module}/${l.lesson}` === move.to)) {
       fail(`${label}: o seed do acontecimento não vincula a lição de destino`);
     }
+  }
+
+  // Rules of the political process (next steps of each event) cite catalog passages by locator.
+  for (const legal of allLegalRefs()) {
+    const source = ALL_SOURCES.find((s) => s.key === legal.key);
+    if (!source) fail(`rito: fonte inexistente ${legal.key}`);
+    else if (!source.excerpts.some((e) => e.locator === legal.locator)) fail(`rito: ${legal.key} sem o trecho “${legal.locator}”`);
   }
 
   if (problems) {

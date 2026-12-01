@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FRONT_KEYS, RITE_KEYS, STAGE_KEYS } from "@/modules/events/procedure";
 
 // Output contracts sent to the model as strict JSON schemas. Constraints that
 // strict mode does not express are validated on the server afterwards.
@@ -28,6 +29,14 @@ export const eventDraftOutputSchema = z.object({
   ),
   arguments: z.array(z.object({ attribution: z.string(), kind: z.enum(["DECLARATION", "INTERPRETATION"]), text: z.string(), refs })),
   uncertainties: z.array(z.object({ text: z.string(), refs })),
+  procedure: z.object({
+    rite: z.enum(RITE_KEYS).describe("Rito do processo político seguido pelo acontecimento, ou SEM_RITO."),
+    stage: z.enum(STAGE_KEYS).describe("Etapa atual dentro do rito; NENHUMA quando o rito for SEM_RITO."),
+    house: z.enum(["CAMARA", "SENADO", "NAO_SE_APLICA"]).describe("Casa onde o projeto ou a proposta começou a tramitar."),
+    electionYear: z.number().describe("Ano da eleição (AAAA), somente em ELEICAO_GERAL; 0 nos demais casos."),
+    pending: z.array(z.enum(FRONT_KEYS)).describe("Frentes ainda em aberto, em paralelo à etapa atual."),
+    refs,
+  }),
   unsupportedPoints: z.array(z.string()).describe("Pontos relevantes que as evidências não sustentam."),
 });
 

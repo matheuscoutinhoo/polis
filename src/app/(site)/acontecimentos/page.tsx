@@ -14,7 +14,7 @@ import { eventContentSchema } from "@/modules/events/content";
 import { nextSlot, readIngestionSettings } from "@/modules/events/ingest/schedule";
 import { lastFinishedIngestion } from "@/modules/events/ingest/service";
 import { RELATIVE_PERIODS, isRelativePeriod, parseEventPeriod, periodDates, periodRange, periodWords, type EventPeriod } from "@/modules/events/periods";
-import { countPublishedEvents, countPublishedEventsByPeriod, listPublishedEvents, type PeriodCounts } from "@/modules/events/service";
+import { countPublishedEventsByPeriod, countPublishedEventsByTheme, listPublishedEvents, type PeriodCounts } from "@/modules/events/service";
 import { EVENT_THEMES, THEME_LABEL, isEventTheme } from "@/modules/events/themes";
 
 export const metadata: Metadata = { title: "Acontecimentos" };
@@ -184,7 +184,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           path={buildHref(filters)}
           eyebrow="Acesso com conta"
           title="Crie uma conta para acompanhar os acontecimentos"
-          perks={["Todos os acontecimentos explicados", "Situação atual e etapas", "Impactos e argumentos atribuídos", "Fontes oficiais e discussões"]}
+          perks={["Todos os acontecimentos explicados", "Situação atual e próximos passos", "Impactos e argumentos atribuídos", "Fontes oficiais e discussões"]}
           className="mt-8"
         >
           A lista de acontecimentos fica disponível para quem tem conta. Com ela, você acompanha o que aconteceu, por que importa e de onde vem cada informação.
@@ -194,8 +194,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   }
 
   const range = period ? periodRange(period, now) : null;
-  const counts = await countPublishedEventsByPeriod(theme, now);
-  const total = !period ? counts.all : isRelativePeriod(period) ? counts.periods[period] : await countPublishedEvents({ theme, range });
+  // Faceted counts: periods within the chosen theme, themes within the chosen dates.
+  const [counts, themeCounts] = await Promise.all([countPublishedEventsByPeriod(theme, now), countPublishedEventsByTheme(range)]);
+  const total = theme ? (themeCounts.themes[theme] ?? 0) : themeCounts.all;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
   const [events, lastSearch] = await Promise.all([
@@ -204,51 +205,55 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   ]);
   const nextSearch = timesPerDay ? nextSlot(now, settings.hours, settings.timeZone) : null;
 
-  // Earlier years with events, plus a year asked for in the address that has none.
-  const years = [...counts.years];
-  if (period && !isRelativePeriod(period) && !years.some((y) => String(y.year) === period)) {
-    years.push({ year: Number(period), count: 0 });
-    years.sort((a, b) => b.year - a.year);
+  // Options without events stay hidden until they have some; the chosen one always shows.
+  const years = counts.years.map(({ year, count }) => ({ key: String(year) as EventPeriod, label: String(year), count }));
+  if (period && !isRelativePeriod(period) && !years.some((option) => option.key === period)) {
+    years.push({ key: period, label: period, count: 0 });
+    years.sort((a, b) => Number(b.key) - Number(a.key));
   }
+  const periodOptions = [...RELATIVE_PERIODS.map((option) => ({ key: option.key as EventPeriod, label: option.label, count: counts.periods[option.key] })), ...years];
+  const visiblePeriods = periodOptions.filter((option) => option.count > 0 || option.key === period);
+  const visibleThemes = EVENT_THEMES.map((option) => ({ ...option, count: themeCounts.themes[option.key] ?? 0 })).filter((option) => option.count > 0 || option.key === theme);
 
   return (
     <div className="page-frame py-8 md:py-12">
       <Intro timesPerDay={timesPerDay} />
       {nextSearch ? <UpdateLine last={lastSearch} next={nextSearch} /> : null}
 
-      <div className="mt-8 flex flex-col gap-3 sm:gap-2">
-        <FilterRow icon="event" title="Período">
-          <ChipScroller label="Filtrar por período">
-            <FilterChip href={buildHref({ theme, period: null })} active={!period} count={counts.all}>
-              Todas as datas
-            </FilterChip>
-            {RELATIVE_PERIODS.map((option) => (
-              <FilterChip key={option.key} href={buildHref({ theme, period: option.key })} active={period === option.key} count={counts.periods[option.key]}>
-                {option.label}
-              </FilterChip>
-            ))}
-            {years.map(({ year, count }) => (
-              <FilterChip key={year} href={buildHref({ theme, period: String(year) as EventPeriod })} active={period === String(year)} count={count}>
-                {year}
-              </FilterChip>
-            ))}
-          </ChipScroller>
-        </FilterRow>
-        <FilterRow icon="grid" title="Tema">
-          <ChipScroller label="Filtrar por tema">
-            <FilterChip href={buildHref({ theme: null, period })} active={!theme}>
-              Todos os temas
-            </FilterChip>
-            {EVENT_THEMES.map((option) => (
-              <FilterChip key={option.key} href={buildHref({ theme: option.key, period })} active={theme === option.key}>
-                {option.label}
-              </FilterChip>
-            ))}
-          </ChipScroller>
-        </FilterRow>
-      </div>
+      {visiblePeriods.length || visibleThemes.length ? (
+        <div className="mt-8 flex flex-col gap-3 sm:gap-2">
+          {visiblePeriods.length ? (
+            <FilterRow icon="event" title="Período">
+              <ChipScroller label="Filtrar por período">
+                <FilterChip href={buildHref({ theme, period: null })} active={!period} count={counts.all}>
+                  Todas as datas
+                </FilterChip>
+                {visiblePeriods.map((option) => (
+                  <FilterChip key={option.key} href={buildHref({ theme, period: option.key })} active={period === option.key} count={option.count}>
+                    {option.label}
+                  </FilterChip>
+                ))}
+              </ChipScroller>
+            </FilterRow>
+          ) : null}
+          {visibleThemes.length ? (
+            <FilterRow icon="grid" title="Tema">
+              <ChipScroller label="Filtrar por tema">
+                <FilterChip href={buildHref({ theme: null, period })} active={!theme} count={themeCounts.all}>
+                  Todos os temas
+                </FilterChip>
+                {visibleThemes.map((option) => (
+                  <FilterChip key={option.key} href={buildHref({ theme: option.key, period })} active={theme === option.key} count={option.count}>
+                    {option.label}
+                  </FilterChip>
+                ))}
+              </ChipScroller>
+            </FilterRow>
+          ) : null}
+        </div>
+      ) : null}
 
-      <ListSummary total={total} filters={filters} now={now} />
+      {total > 0 || theme || period ? <ListSummary total={total} filters={filters} now={now} /> : null}
 
       <div className="mt-8 max-w-5xl">
         {events.length ? (

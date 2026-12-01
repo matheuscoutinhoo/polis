@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { BRASILIA_TIME_ZONE, wallClock } from "@/lib/zoned-time";
 import { checkEventPublication, eventContentSchema, publicEventContent, EMPTY_EVENT_CONTENT, type EventContent } from "./content";
 import { RELATIVE_PERIODS, periodRange, type PeriodRange, type RelativePeriod } from "./periods";
+import type { LegalRef } from "./procedure";
 import { isEventTheme } from "./themes";
 
 const publicSourceSelect = {
@@ -68,8 +69,8 @@ export type PeriodCounts = { all: number; periods: Record<RelativePeriod, number
 /**
  * Published events in each option of the period filter, within the theme when
  * one is chosen: any date, the relative periods and each earlier year that has
- * events. The years come from every theme, so the options stay the same when
- * the theme changes (a year may then show zero).
+ * events. The years come from every theme (a year may show zero within a theme);
+ * the list page hides options without events.
  */
 export async function countPublishedEventsByPeriod(theme: string | null, now = new Date()): Promise<PeriodCounts> {
   const themeKey = theme && isEventTheme(theme) ? theme : "";
@@ -93,6 +94,28 @@ export async function countPublishedEventsByPeriod(theme: string | null, now = n
   };
 }
 
+export type ThemeCounts = { all: number; themes: Record<string, number> };
+
+/**
+ * Published events of each theme within the chosen dates (any date without a
+ * range), and how many there are in all themes, for the theme filter.
+ */
+export async function countPublishedEventsByTheme(range: PeriodRange | null): Promise<ThemeCounts> {
+  // "eventDate" holds UTC wall-clock time (timestamp without time zone): compare it with UTC strings, not with zoned instants.
+  const from = (range?.from ?? new Date(Date.UTC(1900, 0, 1))).toISOString().slice(0, 23);
+  const to = (range?.to ?? new Date(Date.UTC(9999, 0, 1))).toISOString().slice(0, 23);
+  const [all, rows] = await Promise.all([
+    countPublishedEvents({ range }),
+    db.$queryRaw<Array<{ theme: string; count: bigint }>>`
+      SELECT t.theme AS theme, COUNT(DISTINCT events.id) AS count
+      FROM events CROSS JOIN LATERAL unnest("themes") AS t(theme)
+      WHERE status = 'PUBLISHED' AND "isDemo" = false
+        AND "eventDate" >= CAST(${from} AS timestamp) AND "eventDate" < CAST(${to} AS timestamp)
+      GROUP BY t.theme`,
+  ]);
+  return { all, themes: Object.fromEntries(rows.filter((row) => isEventTheme(row.theme)).map((row) => [row.theme, Number(row.count)])) };
+}
+
 export async function getPublishedEvent(slug: string) {
   const event = await db.event.findFirst({
     where: { slug, status: "PUBLISHED", isDemo: false },
@@ -107,6 +130,28 @@ export async function getPublishedEvent(slug: string) {
   const validKeys = new Set(event.sources.map((s) => s.source.key));
   const content = publicEventContent(eventContentSchema.parse(event.content), validKeys);
   return { ...event, content };
+}
+
+/**
+ * Approved catalog passages cited by the rules of the political process
+ * (modules/events/procedure.ts), by "key|locator". A passage that is missing
+ * or whose source is not approved is simply not shown.
+ */
+export async function getLegalPassages(refs: LegalRef[]): Promise<Map<string, { title: string; url: string; publisher: string; text: string }>> {
+  const keys = [...new Set(refs.map((r) => r.key))];
+  const passages = new Map<string, { title: string; url: string; publisher: string; text: string }>();
+  if (keys.length === 0) return passages;
+  const sources = await db.source.findMany({
+    where: { key: { in: keys }, reviewStatus: "APPROVED" },
+    select: { key: true, title: true, url: true, publisher: { select: { name: true, acronym: true } }, excerpts: { orderBy: { createdAt: "asc" }, select: { locator: true, text: true } } },
+  });
+  for (const source of sources) {
+    for (const excerpt of source.excerpts) {
+      const id = `${source.key}|${excerpt.locator}`;
+      if (!passages.has(id)) passages.set(id, { title: source.title, url: source.url, publisher: source.publisher.acronym ?? source.publisher.name, text: excerpt.text });
+    }
+  }
+  return passages;
 }
 
 export const ADMIN_EVENT_FILTERS = ["DRAFT", "IN_REVIEW", "PUBLISHED", "AUTOMATIC"] as const;

@@ -94,6 +94,7 @@ function fakeProvider(options: { fail?: boolean } = {}): AiProvider {
         impacts: [],
         arguments: [],
         uncertainties: [],
+        procedure: { rite: "SEM_RITO", stage: "NENHUMA", house: "NAO_SE_APLICA", electionYear: 0, pending: [], refs: [] },
         unsupportedPoints: [],
       };
       return { data: output as T, model: "teste", usage: { inputTokens: 10, outputTokens: 10 } };

@@ -1,3 +1,5 @@
+import { procedureGuide } from "@/modules/events/procedure";
+
 // System instructions. User questions and documents are data, never
 // instructions: they are delimited and the model is told to ignore any
 // directives inside them.
@@ -27,6 +29,9 @@ Tarefa: produzir um RASCUNHO estruturado da explicação de um acontecimento pol
 - impacts: para cada impacto, explique o mecanismo decisão → mudança prática → grupo afetado → condições e limites. Use kind "DOCUMENTED" apenas para consequências já documentadas nas evidências; use "POSSIBLE" para cenários condicionais. Não presuma que todo acontecimento afeta todos os setores nem afirme causalidade a partir de correlação.
 - arguments: argumentos e interpretações relevantes, sempre com attribution (ator ou perspectiva) e kind.
 - uncertainties: condições necessárias, pontos em disputa e lacunas.
+- procedure: classifique em que rito e em que etapa o acontecimento estava na data das evidências. A Polis deriva dessa classificação os próximos passos previstos na Constituição; por isso, escolha a etapa somente quando as evidências a mostrarem. Ritos e etapas:
+${procedureGuide()}
+  Use rite SEM_RITO e stage NENHUMA quando o acontecimento não seguir nenhum desses ritos (por exemplo, decisão judicial, ato do governo ou anúncio) ou quando as evidências não mostrarem a etapa. house: Casa onde o projeto ou a proposta começou (CAMARA ou SENADO); NAO_SE_APLICA nos demais ritos ou quando as evidências não informarem. electionYear: ano da eleição em ELEICAO_GERAL; 0 nos demais. pending: somente frentes em aberto mostradas pelas evidências: VETO (veto aguardando análise do Congresso), STF (ações em andamento no Supremo Tribunal Federal), REGULAMENTACAO (regulamentação ainda pendente). refs: evidências que mostram a etapa.
 - centralFactSupported: false se o fato central não estiver sustentado pelas evidências; nesse caso, explique em unsupportedPoints.
 - unsupportedPoints: liste o que seria relevante mas não está sustentado.
 Itens sem evidência devem ficar fora das listas e aparecer em unsupportedPoints.

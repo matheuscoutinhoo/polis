@@ -278,6 +278,10 @@ export const LEGAL_SOURCES: SeedSource[] = [
     { locator: "art. 52, VI", text: "VI - fixar, por proposta do Presidente da República, limites globais para o montante da dívida consolidada da União, dos Estados, do Distrito Federal e dos Municípios;" },
     { locator: "art. 52, caput e III, d", text: "Art. 52. Compete privativamente ao Senado Federal: [...] III - aprovar previamente, por voto secreto, após argüição pública, a escolha de: [...] d) presidente e diretores do Banco Central;" },
   ], DEEPENED_ON),
+  cf("57", "art57", "Define os períodos de reunião do Congresso Nacional e as sessões preparatórias para a posse de deputados e senadores no início da legislatura. Os trechos selecionados não esgotam o artigo.", [
+    { locator: "art. 57, caput", text: "Art. 57. O Congresso Nacional reunir-se-á, anualmente, na Capital Federal, de 2 de fevereiro a 17 de julho e de 1º de agosto a 22 de dezembro." },
+    { locator: "art. 57, § 4º", text: "§ 4º Cada uma das Casas reunir-se-á em sessões preparatórias, a partir de 1º de fevereiro, no primeiro ano da legislatura, para a posse de seus membros e eleição das respectivas Mesas, para mandato de 2 (dois) anos, vedada a recondução para o mesmo cargo na eleição imediatamente subseqüente." },
+  ], "2026-12-01"),
   cf("58", "art58", "Define as comissões do Congresso e as comissões parlamentares de inquérito. Os trechos selecionados não esgotam o artigo.", [
     { locator: "art. 58, § 2º, II e III", text: "§ 2º Às comissões, em razão da matéria de sua competência, cabe: [...] II - realizar audiências públicas com entidades da sociedade civil; III - convocar Ministros de Estado para prestar informações sobre assuntos inerentes a suas atribuições;" },
     { locator: "art. 58, § 3º", text: "§ 3º As comissões parlamentares de inquérito, que terão poderes de investigação próprios das autoridades judiciais, além de outros previstos nos regimentos das respectivas Casas, serão criadas pela Câmara dos Deputados e pelo Senado Federal, em conjunto ou separadamente, mediante requerimento de um terço de seus membros, para a apuração de fato determinado e por prazo certo, sendo suas conclusões, se for o caso, encaminhadas ao Ministério Público, para que promova a responsabilidade civil ou criminal dos infratores." },
@@ -306,9 +310,10 @@ export const LEGAL_SOURCES: SeedSource[] = [
   cf("71", "art71", "Define o controle externo a cargo do Congresso, com o auxílio do Tribunal de Contas da União. O trecho selecionado não lista as competências do tribunal.", [
     { locator: "art. 71, caput", text: "Art. 71. O controle externo, a cargo do Congresso Nacional, será exercido com o auxílio do Tribunal de Contas da União, ao qual compete:" },
   ], DEEPENED_ON),
-  cf("77", "art77", "Define a eleição do presidente da República por maioria absoluta, sem contar brancos e nulos, e o segundo turno entre os dois mais votados. Não trata da campanha nem da apuração.", [
+  cf("77", "art77", "Define a data da eleição do presidente da República, a eleição por maioria absoluta, sem contar brancos e nulos, e o segundo turno entre os dois mais votados. Não trata da campanha nem da apuração.", [
+    { locator: "art. 77, caput", text: "Art. 77. A eleição do Presidente e do Vice-Presidente da República realizar-se-á, simultaneamente, no primeiro domingo de outubro, em primeiro turno, e no último domingo de outubro, em segundo turno, se houver, do ano anterior ao do término do mandato presidencial vigente." },
     { locator: "art. 77, §§ 2º e 3º", text: "§ 2º Será considerado eleito Presidente o candidato que, registrado por partido político, obtiver a maioria absoluta de votos, não computados os em branco e os nulos. § 3º Se nenhum candidato alcançar maioria absoluta na primeira votação, far-se-á nova eleição em até vinte dias após a proclamação do resultado, concorrendo os dois candidatos mais votados e considerando-se eleito aquele que obtiver a maioria dos votos válidos." },
-  ], DEEPENED_ON),
+  ], "2026-12-01"),
   cf("82", "art82", "Define a duração e o início do mandato presidencial. Não trata da eleição nem da reeleição.", [
     { locator: "art. 82", text: "Art. 82. O mandato do Presidente da República é de 4 (quatro) anos e terá início em 5 de janeiro do ano seguinte ao de sua eleição." },
   ], DEEPENED_ON),

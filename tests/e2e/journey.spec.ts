@@ -85,12 +85,31 @@ test("cadastro, questionário completo, resultado, primeira lição com XP sem d
   // Events can be filtered by period (the date of each event, in Brasília time); each option shows how many it has.
   await page.goto("/acontecimentos");
   const periods = page.getByRole("navigation", { name: "Filtrar por período" });
+  const themes = page.getByRole("navigation", { name: "Filtrar por tema" });
   await expect(periods.getByRole("link", { name: /^Todas as datas/ })).toHaveAttribute("aria-current", "true");
+  // Options without events stay hidden: no event happened today and none is about health.
+  await expect(periods.getByRole("link", { name: /^Hoje/ })).toHaveCount(0);
+  await expect(themes.getByRole("link", { name: /^Saúde/ })).toHaveCount(0);
+  await expect(themes.getByRole("link", { name: /^Instituições/ })).toBeVisible();
   await periods.getByRole("link", { name: /^2025/ }).click();
   await expect(page).toHaveURL(/periodo=2025/);
   await expect(periods.getByRole("link", { name: /^2025/ })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("heading", { name: /^Lei 15\.100\/2025/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Eleições gerais de 2026/ })).toHaveCount(0);
+  // The theme options follow the chosen period: in 2025 there is no event about institutions.
+  await expect(themes.getByRole("link", { name: /^Instituições/ })).toHaveCount(0);
+  await expect(themes.getByRole("link", { name: /^Educação/ })).toBeVisible();
+
+  // Each event shows its rite, the current stage and what the Constitution says comes next, with the legal basis.
+  await page.goto("/acontecimentos/eleicoes-gerais-2026");
+  await expect(page.getByRole("heading", { name: "Situação atual e próximos passos" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Etapas do rito" }).locator('[aria-current="step"]')).toContainText("Diplomação");
+  await expect(page.getByRole("heading", { name: "Diplomação dos eleitos" })).toBeVisible();
+  const inauguration = page
+    .getByRole("list", { name: "Linha do tempo do acontecimento" })
+    .locator("article", { has: page.getByRole("heading", { name: "Posse do presidente e do vice-presidente da República" }) });
+  await inauguration.getByText("Base: Constituição, art. 82", { exact: true }).click();
+  await expect(inauguration.getByText(/terá início em 5 de janeiro do ano seguinte ao de sua eleição/)).toBeVisible();
 
   // First lesson of the path (common foundations for everyone).
   const first = MODULES.find((m) => m.stage === "FOUNDATIONS")!;

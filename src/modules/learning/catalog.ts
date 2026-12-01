@@ -4,9 +4,10 @@ import { lessonContentSchema, type LessonContent } from "./content";
 import { buildLearningPath, type LearningPath, type PathLessonInput } from "./path";
 import { buildTermLibrary, type TermLibrary } from "./terms";
 
+/** Published modules that have at least one published lesson: a module without content is not offered. */
 export async function getCatalog() {
   return db.module.findMany({
-    where: { status: { in: ["PUBLISHED", "DOCUMENTARY_GAP"] } },
+    where: { status: "PUBLISHED", lessons: { some: { status: "PUBLISHED" } } },
     orderBy: { number: "asc" },
     include: {
       lessons: {

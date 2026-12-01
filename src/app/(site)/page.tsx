@@ -112,7 +112,7 @@ async function ExploreByTopic() {
   const catalog = await getCatalog();
   // A single-module area lists its lessons, so the tile never just repeats the topic name.
   const tileProps = (area: Area) => {
-    const modules = catalog.filter((mod) => mod.area === area && mod.status === "PUBLISHED" && mod.lessons.length > 0);
+    const modules = catalog.filter((mod) => mod.area === area);
     return {
       area,
       href: `/aprender?tema=${areaMeta[area].slug}`,
@@ -121,14 +121,21 @@ async function ExploreByTopic() {
       lessonCount: modules.reduce((sum, mod) => sum + mod.lessons.length, 0),
     };
   };
+  // Themes without content are not offered until they have some.
+  const tiles = [
+    { ...tileProps("FUNDAMENTOS"), featured: true, className: "sm:col-span-2 lg:col-span-3" },
+    { ...tileProps("INSTITUICOES") },
+    { ...tileProps("IDEIAS") },
+    { ...tileProps("LEITURA_CRITICA"), className: "sm:col-span-2 lg:col-span-1" },
+  ].filter((tile) => tile.moduleCount > 0);
+  if (tiles.length === 0) return null;
   return (
     <section aria-labelledby="explorar" className="mt-12">
       <SectionHeading id="explorar" title="Explore por tema" description="Escolha um ponto de partida e amplie sua compreensão." />
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <TopicTile {...tileProps("FUNDAMENTOS")} featured className="sm:col-span-2 lg:col-span-3" />
-        <TopicTile {...tileProps("INSTITUICOES")} />
-        <TopicTile {...tileProps("IDEIAS")} />
-        <TopicTile {...tileProps("LEITURA_CRITICA")} className="sm:col-span-2 lg:col-span-1" />
+        {tiles.map((tile) => (
+          <TopicTile key={tile.area} {...tile} />
+        ))}
       </div>
     </section>
   );

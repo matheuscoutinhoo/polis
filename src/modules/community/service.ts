@@ -44,6 +44,16 @@ export async function listForums(options: { q?: string; category?: string; page?
   return { forums, page, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
+/** Visible forums of each category that match the search, for the category filter. */
+export async function countForumsByCategory(q?: string): Promise<Record<string, number>> {
+  const rows = await db.forum.groupBy({
+    by: ["category"],
+    where: { status: "VISIBLE", ...(q ? { title: { contains: q.slice(0, 80), mode: "insensitive" as const } } : {}) },
+    _count: { _all: true },
+  });
+  return Object.fromEntries(rows.map((row) => [row.category, row._count._all]));
+}
+
 export async function listFollowedForums(userId: string) {
   return db.forumFollow.findMany({
     where: { userId, forum: { status: "VISIBLE" } },

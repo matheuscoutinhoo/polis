@@ -55,7 +55,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const progress = summary.progressByLesson;
   const visible = area ? modules.filter((m) => m.area === area) : modules;
   const visibleSlugs = new Set(visible.map((m) => m.slug));
-  const areas = Object.keys(areaMeta) as Area[];
+  // Themes without modules stay hidden until they have one; the chosen one always shows.
+  const areas = (Object.keys(areaMeta) as Area[]).filter((key) => key === area || modules.some((m) => m.area === key));
 
   // Both orders of the trail, limited to the theme being filtered.
   const groupsOf = (path: LearningPath | null) =>
@@ -71,39 +72,28 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const cards: Record<string, ReactNode> = {};
   for (const mod of visible) {
     const done = mod.lessons.filter((l) => progress.get(l.id)?.completedAt).length;
-    const gap = mod.status === "DOCUMENTARY_GAP";
     cards[mod.slug] = (
-      <div className={cn("topic-card surface-card relative flex w-full flex-col p-5", gap && "bg-paper")}>
+      <div className="topic-card surface-card relative flex w-full flex-col p-5">
         <div className="flex items-start justify-between gap-3">
           <TopicIcon area={mod.area as Area} size={44} />
           <span className="text-label font-semibold uppercase tracking-wider text-ink-soft">Módulo {String(mod.number).padStart(2, "0")}</span>
         </div>
         <h3 className="mt-4 text-h3 font-semibold">
-          {gap ? (
-            mod.title
-          ) : (
-            <Link href={`/aprender/${mod.slug}`} className="after:absolute after:inset-0 after:rounded-card focus-visible:outline-none">
-              {mod.title}
-            </Link>
-          )}
+          <Link href={`/aprender/${mod.slug}`} className="after:absolute after:inset-0 after:rounded-card focus-visible:outline-none">
+            {mod.title}
+          </Link>
         </h3>
         <p className="mt-2 flex-1 text-body text-ink-soft">{mod.summary}</p>
-        {gap ? (
-          <p className="mt-3 rounded-control bg-sand p-3 text-meta text-sand-ink">
-            <span className="font-semibold">Em preparação: lacuna documental.</span> {mod.gapNote}
+        <div className="mt-4">
+          <p className="text-meta text-ink-soft">
+            {plural(mod.lessons.length, "lição", "lições")} · {areaMeta[mod.area as Area].label} · {done} concluída(s)
           </p>
-        ) : (
-          <div className="mt-4">
-            <p className="text-meta text-ink-soft">
-              {plural(mod.lessons.length, "lição", "lições")} · {areaMeta[mod.area as Area].label} · {done} concluída(s)
-            </p>
-            <ProgressBar className="mt-2" value={done} max={mod.lessons.length} label={`Progresso no módulo ${mod.title}`} />
-            <p className="mt-3 flex items-center justify-between text-meta font-semibold text-action">
-              <span>{done === mod.lessons.length && done > 0 ? "Revisar módulo" : done > 0 ? "Continuar módulo" : "Explorar módulo"}</span>
-              <Icon name="arrowRight" size={18} />
-            </p>
-          </div>
-        )}
+          <ProgressBar className="mt-2" value={done} max={mod.lessons.length} label={`Progresso no módulo ${mod.title}`} />
+          <p className="mt-3 flex items-center justify-between text-meta font-semibold text-action">
+            <span>{done === mod.lessons.length && done > 0 ? "Revisar módulo" : done > 0 ? "Continuar módulo" : "Explorar módulo"}</span>
+            <Icon name="arrowRight" size={18} />
+          </p>
+        </div>
       </div>
     );
   }

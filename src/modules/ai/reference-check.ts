@@ -1,4 +1,5 @@
 import type { EventContent, ListSection } from "@/modules/events/content";
+import { eventProcedureSchema } from "@/modules/events/procedure";
 import type { EvidenceItem } from "./evidence";
 import type { EventDraftOutput, QuestionAnswer } from "./schemas";
 
@@ -137,6 +138,37 @@ export function validateEventDraft(
   }
 
   const lessonByRef = new Map(catalog.map((l) => [l.ref, l.id]));
+
+  /**
+   * The rite and stage the model chose, kept only when the stage belongs to the
+   * rite and valid evidence shows it; the next steps shown on the page come from
+   * the rules of the rite (modules/events/procedure.ts), not from the model.
+   */
+  function procedureFrom(raw: EventDraftOutput["procedure"]): EventContent["procedure"] {
+    const label = `${raw.rite} / ${raw.stage}`;
+    const { valid, invalid } = resolveRefs(raw.refs, byRef);
+    invalid.forEach((r) => invalidReferences.add(r));
+    // "No fixed rite" claims no stage, so it needs no evidence of one.
+    if (valid.length === 0 && raw.rite !== "SEM_RITO") {
+      removedItems.push({ section: "procedure", text: label, reason: "sem referência válida" });
+      return null;
+    }
+    const year = raw.rite === "ELEICAO_GERAL" && Number.isInteger(raw.electionYear) && raw.electionYear >= 1990 && raw.electionYear <= 2100 ? raw.electionYear : null;
+    const parsed = eventProcedureSchema.safeParse({
+      rite: raw.rite,
+      stage: raw.rite === "SEM_RITO" ? "" : raw.stage,
+      house: raw.house === "NAO_SE_APLICA" ? null : raw.house,
+      year,
+      pending: [...new Set(raw.pending)],
+      sources: [...new Set(valid.map((v) => v.sourceKey))],
+    });
+    if (!parsed.success) {
+      removedItems.push({ section: "procedure", text: label, reason: "etapa incompatível com o rito" });
+      return null;
+    }
+    return parsed.data;
+  }
+
   const summaryKeys = keysFor("summary", output.summary.text, output.summary.refs);
   const content: EventContent = {
     summary: { text: output.summary.text.trim(), sources: summaryKeys },
@@ -160,6 +192,7 @@ export function validateEventDraft(
     arguments: keepSupported("arguments", output.arguments, (a) => `${a.attribution} ${a.text}`, (a, sources) => ({ attribution: a.attribution, kind: a.kind, text: a.text, sources })),
     uncertainties: keepSupported("uncertainties", output.uncertainties, (u) => u.text, (u, sources) => ({ text: u.text, sources })),
     limitations: [],
+    procedure: procedureFrom(output.procedure),
   };
 
   const centralFactSupported = output.centralFactSupported && summaryKeys.length > 0;

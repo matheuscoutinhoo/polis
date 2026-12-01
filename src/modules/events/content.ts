@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { eventProcedureSchema } from "./procedure";
 
 // Structured event analysis. Every item references approved source keys; items
 // without evidence are omitted from the public view, and a central fact without
@@ -36,6 +37,9 @@ export const eventContentSchema = z.object({
     .max(20),
   uncertainties: z.array(z.object({ text: text(800), sources })).max(15),
   limitations: z.array(text(500)).max(10),
+  // Rite and current stage (procedure.ts); content saved before it existed has none. A classification
+  // the current rules no longer accept (a renamed stage, say) counts as none instead of breaking the page.
+  procedure: eventProcedureSchema.nullable().default(null).catch(null),
 });
 
 export type EventContent = z.infer<typeof eventContentSchema>;
@@ -52,16 +56,18 @@ export const EMPTY_EVENT_CONTENT: EventContent = {
   arguments: [],
   uncertainties: [],
   limitations: [],
+  procedure: null,
 };
 
 export const LIST_SECTIONS = ["actors", "timeline", "institutions", "concepts", "impacts", "arguments", "uncertainties"] as const;
 export type ListSection = (typeof LIST_SECTIONS)[number];
 
-export const SECTION_LABEL: Record<ListSection | "summary" | "context" | "status", string> = {
+export const SECTION_LABEL: Record<ListSection | "summary" | "context" | "status" | "procedure", string> = {
   summary: "O que aconteceu",
   context: "Contexto",
   actors: "Atores envolvidos",
   status: "Situação atual",
+  procedure: "Rito e etapa atual",
   timeline: "Etapas documentadas",
   institutions: "Instituições responsáveis e limites",
   concepts: "Conceitos relacionados",
@@ -102,6 +108,7 @@ export function checkEventPublication(raw: unknown, validKeys: Set<string>): Pub
   collect(content.summary.sources);
   collect(content.context.sources);
   collect(content.status.sources);
+  collect(content.procedure?.sources ?? []);
   for (const section of LIST_SECTIONS) {
     for (const item of content[section]) collect(item.sources);
   }
@@ -152,7 +159,11 @@ function isComplete(section: ListSection, item: Record<string, unknown>): boolea
 
 /** Public view: removes unsupported secondary items and records the limitation. */
 export function publicEventContent(content: EventContent, validKeys: Set<string>): EventContent {
-  const result: EventContent = { ...content, limitations: [...content.limitations] };
+  const result: EventContent = {
+    ...content,
+    limitations: [...content.limitations],
+    procedure: content.procedure ? { ...content.procedure, sources: content.procedure.sources.filter((k) => validKeys.has(k)) } : null,
+  };
   let removed = 0;
   for (const section of LIST_SECTIONS) {
     const kept = (content[section] as Array<Record<string, unknown> & { sources: string[] }>).filter(

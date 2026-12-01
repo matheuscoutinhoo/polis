@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { periodRange, type EventPeriod } from "@/modules/events/periods";
-import { countPublishedEventsByPeriod, listPublishedEvents } from "@/modules/events/service";
+import { countPublishedEventsByPeriod, countPublishedEventsByTheme, listPublishedEvents } from "@/modules/events/service";
 import { resetDatabase } from "../support/fixtures";
 
 // Tuesday, 1 December 2026, noon in Brasília.
@@ -51,5 +51,13 @@ describe("lista pública de acontecimentos por período", () => {
     expect(await slugs("semana")).toEqual(["hoje", "segunda-a-noite"]);
     expect(await slugs("2025")).toEqual(["virada", "ano-passado"]);
     expect(await slugs("ano", "economia")).toEqual(["hoje", "domingo"]);
+  });
+
+  it("conta os temas dentro do período escolhido, para esconder os que não têm acontecimentos", async () => {
+    expect(await countPublishedEventsByTheme(null)).toEqual({ all: 6, themes: { economia: 3, educacao: 2, saude: 1 } });
+    // Monday 23:00 in Brasília belongs to this week; the turn of the year belongs to 2025.
+    expect(await countPublishedEventsByTheme(periodRange("semana", NOW))).toEqual({ all: 2, themes: { economia: 1, educacao: 1 } });
+    expect(await countPublishedEventsByTheme(periodRange("2025", NOW))).toEqual({ all: 2, themes: { economia: 1, educacao: 1 } });
+    expect(await countPublishedEventsByTheme(periodRange("hoje", NOW))).toEqual({ all: 1, themes: { economia: 1 } });
   });
 });

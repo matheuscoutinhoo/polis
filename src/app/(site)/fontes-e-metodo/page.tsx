@@ -92,6 +92,11 @@ function EditorialPolicy() {
           as condições e a indicação de que não foram comprovados.
         </li>
         <li>
+          <strong>Próximos passos pelas regras.</strong> Cada acontecimento indica em que rito está (projeto de lei, emenda à Constituição, medida provisória, eleição, CPI) e
+          em que etapa, com fonte. Os próximos passos, prazos e desfechos possíveis vêm das regras do rito, cada uma com o trecho da Constituição ou da explicação oficial que a
+          sustenta; não são previsões sobre o resultado. Quando não há rito com etapas fixas, a página diz por que não aponta passos exatos.
+        </li>
+        <li>
           <strong>Lacunas declaradas.</strong> Quando o acervo não cobre um tema, a Polis registra a lacuna em vez de preencher com conhecimento não referenciado.
         </li>
         <li>
@@ -419,7 +424,8 @@ export default async function SourcesAndMethodPage() {
             <li>
               Duas vezes por dia, uma busca automática lê as notícias oficiais da Agência Senado e da Agência Câmara e seleciona decisões (aprovações, sanções, vetos), deixando
               de fora leis simbólicas, como homenagens e datas comemorativas. A IA
-              prepara a análise só com o texto da notícia; ela é publicada sem revisão prévia apenas se passar no portão de evidências e em verificações extras: fato central
+              prepara a análise só com o texto da notícia e indica o rito e a etapa em que o acontecimento está (os próximos passos exibidos vêm das regras do rito, não da IA);
+              ela é publicada sem revisão prévia apenas se passar no portão de evidências e em verificações extras: fato central
               confirmado, nenhum número ou data ausente da notícia, nenhuma referência inventada e nenhuma recomendação. O que não passa fica como rascunho para revisão humana, e
               a página informa quando a análise ainda não foi revisada por uma pessoa.
             </li>

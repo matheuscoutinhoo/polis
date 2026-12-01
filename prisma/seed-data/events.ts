@@ -225,6 +225,7 @@ export const EVENTS: SeedEvent[] = [
         "As páginas do TSE (calendário, resoluções, anúncio oficial do resultado e notícia de 28/09/2026 sobre uma ação de investigação judicial eleitoral) bloquearam o acesso automatizado e não foram usadas; por isso, o resultado oficial não foi conferido no portal do TSE e ações eleitorais em andamento não foram incluídas.",
         "Não foi verificado se a diplomação já ocorreu nem o andamento de eventuais ações sobre o resultado da eleição.",
       ],
+      procedure: { rite: "ELEICAO_GERAL", stage: "DIPLOMACAO", house: null, year: 2026, pending: [], sources: ["agsenado-lula-reeleito", "agsenado-calendario-2026"] },
     },
     reviewNote:
       "Conferidos fatos centrais, datas, percentuais e trechos nas páginas oficiais da Câmara, do Senado e do STF (pesquisa de 21/11/2026, trechos reconferidos em 23/11/2026); fontes do TSE descartadas por bloqueio de acesso; linguagem revisada para neutralidade.",
@@ -549,6 +550,7 @@ export const EVENTS: SeedEvent[] = [
         "O texto integral das decisões do STF não foi lido, e o andamento das ADIs depois de fevereiro de 2026 não foi consultado.",
         "As estimativas de beneficiados e de arrecadação não foram comparadas com dados oficiais posteriores à vigência da lei.",
       ],
+      procedure: { rite: "LEI_ORDINARIA", stage: "EM_VIGOR", house: "CAMARA", year: null, pending: ["STF"], sources: ["planalto-lei15270", "stf-novas-adis-ir"] },
     },
     reviewNote:
       "Conferidos fatos centrais, datas, valores e trechos nas fontes oficiais da pesquisa de 21/11/2026 e no texto da lei no Planalto (consulta em 23/11/2026); linguagem revisada para neutralidade e para o equilíbrio entre posições.",
@@ -835,6 +837,7 @@ export const EVENTS: SeedEvent[] = [
         "Não foi verificado se há ações judiciais, por exemplo no STF, contra a lei ou contra os decretos que a regulamentam.",
         "Os textos integrais do Decreto 12.622/2025 e das Leis 15.352/2026 e 15.504/2026 não foram lidos, e do Decreto 12.880/2026 foram conferidos apenas a ementa e o art. 1º; os efeitos dessas normas foram descritos a partir do texto compilado da Lei 15.211/2025 e das páginas da ANPD e do Ministério da Justiça.",
       ],
+      procedure: { rite: "LEI_ORDINARIA", stage: "EM_VIGOR", house: "SENADO", year: null, pending: ["VETO"], sources: ["planalto-lei15211", "mjsp-lei15352-eca", "congresso-vet32"] },
     },
     reviewNote:
       "Conferidos fatos centrais, datas e trechos nas fontes oficiais da pesquisa de 21/11/2026 e nos textos da lei, da mensagem de veto e do Decreto 12.880/2026 no Planalto (consulta em 23/11/2026); linguagem revisada para neutralidade.",
@@ -1167,6 +1170,7 @@ export const EVENTS: SeedEvent[] = [
         "Os textos da Lei 15.300/2025 e da MP 1.308/2025 não foram lidos; a descrição da LAE vem da notícia do STF e das agências do Senado e da Câmara.",
         "Não foi encontrada a contagem de votos da Câmara em 17/07/2025 nas páginas oficiais consultadas.",
       ],
+      procedure: { rite: "LEI_ORDINARIA", stage: "EM_VIGOR", house: "CAMARA", year: null, pending: ["STF"], sources: ["planalto-lei15190", "stf-adis-lgla"] },
     },
     reviewNote:
       "Conferidos fatos centrais, datas, contagens e trechos nas fontes oficiais da pesquisa de 21/11/2026 e no texto compilado da lei no Planalto (consulta em 23/11/2026); linguagem revisada para neutralidade e para o equilíbrio entre posições.",
@@ -1473,6 +1477,7 @@ export const EVENTS: SeedEvent[] = [
         "Não foi verificado se o MEC homologou as diretrizes do CNE nem se os dados sobre professores da pesquisa de 2026 já foram divulgados.",
         "O texto integral do Decreto 12.385/2025 não foi lido; seu conteúdo foi conferido na ementa oficial e na descrição do MEC.",
       ],
+      procedure: { rite: "LEI_ORDINARIA", stage: "EM_VIGOR", house: "CAMARA", year: null, pending: [], sources: ["planalto-lei15100"] },
     },
     reviewNote:
       "Conferidos fatos centrais, datas e trechos nas fontes oficiais da pesquisa de 21/11/2026 e no texto da lei no Planalto (consulta em 23/11/2026); linguagem revisada para neutralidade.",

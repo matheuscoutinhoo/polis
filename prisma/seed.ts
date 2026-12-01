@@ -9,7 +9,7 @@
 import "dotenv/config";
 import { createHash } from "node:crypto";
 import { db, disconnectDb } from "../src/lib/db";
-import { checkEventPublication } from "../src/modules/events/content";
+import { checkEventPublication, type EventContent } from "../src/modules/events/content";
 import { unverifiedQuotes, validateLessonForPublication } from "../src/modules/learning/content";
 import { checkSourceUrl } from "../src/modules/sources/url-policy";
 import { EVENT_LESSON_MOVES } from "./seed-data/event-lesson-moves";
@@ -179,12 +179,13 @@ async function seedLearning(sourceIds: Map<string, string>) {
   return new Map(lessons.map((l) => [`${l.module.slug}/${l.slug}`, l.id]));
 }
 
-/** With `keepExisting`, events already in the database are left as they are (only missing ones are created), except for the lesson moves below. */
+/** With `keepExisting`, events already in the database are left as they are (only missing ones are created), except for the lesson moves and the process classification below. */
 async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string, string>, { keepExisting = false } = {}) {
   const published: string[] = [];
   const held: string[] = [];
   const kept: string[] = [];
   let moved = 0;
+  let classified = 0;
   for (const event of EVENTS) {
     const validKeys = new Set(event.sourceKeys.filter((k) => sourceIds.has(k)));
     const check = checkEventPublication(event.content, validKeys);
@@ -192,7 +193,9 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
     const existing = await db.event.findUnique({ where: { slug: event.slug }, select: { id: true, content: true, publishedAt: true, status: true } });
     if (existing && keepExisting) {
       kept.push(event.slug);
-      moved += await applyLessonMoves(existing.id, event.slug, existing.content, lessonIds);
+      const filled = await fillProcedure(existing.id, existing.content, event.content.procedure);
+      if (filled !== existing.content) classified++;
+      moved += await applyLessonMoves(existing.id, event.slug, filled, lessonIds);
       continue;
     }
     const changed = !existing || stable(existing.content) !== stable(event.content) || existing.status !== status;
@@ -226,7 +229,19 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
     (status === "PUBLISHED" ? published : held).push(event.slug);
     if (!check.publishable) console.warn(`  ! ${event.slug} mantido como rascunho: ${check.blocking.join(" ")}`);
   }
-  return { published, held, kept, moved };
+  return { published, held, kept, moved, classified };
+}
+
+/**
+ * An event kept from a release earlier than the process classification gets the
+ * seed's one (rite and current stage). Content that already has the field, even
+ * null after an editor cleared it, is left as it is. Returns the stored content.
+ */
+async function fillProcedure(eventId: string, content: unknown, procedure: EventContent["procedure"]): Promise<unknown> {
+  if (!procedure || !content || typeof content !== "object" || "procedure" in content) return content;
+  const next = { ...(content as Record<string, unknown>), procedure };
+  await db.event.update({ where: { id: eventId }, data: { content: next as object } });
+  return next;
 }
 
 /**
@@ -312,7 +327,7 @@ async function main() {
   console.log(`✓ ${MODULES.length} módulos e ${MODULES.reduce((n, m) => n + m.lessons.length, 0)} lições validadas`);
   const events = await seedEvents(sourceIds, lessonIds, { keepExisting: ifOutdated && !empty });
   console.log(
-    `✓ ${events.published.length} acontecimentos publicados${events.held.length ? `, ${events.held.length} mantidos como rascunho` : ""}${events.kept.length ? `, ${events.kept.length} já existentes preservados` : ""}${events.moved ? ` (${events.moved} vínculos com lições atualizados)` : ""}`,
+    `✓ ${events.published.length} acontecimentos publicados${events.held.length ? `, ${events.held.length} mantidos como rascunho` : ""}${events.kept.length ? `, ${events.kept.length} já existentes preservados` : ""}${events.moved ? ` (${events.moved} vínculos com lições atualizados)` : ""}${events.classified ? ` (${events.classified} com rito e etapa adicionados)` : ""}`,
   );
   await seedForums();
   console.log(`✓ ${OFFICIAL_FORUMS.length} fóruns oficiais (sem atividade fictícia)`);

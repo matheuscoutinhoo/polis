@@ -7,14 +7,17 @@ import { AskPanel } from "@/components/learning/ask-panel";
 import { FlagContent } from "@/components/learning/flag-content";
 import { ArgumentComparison } from "@/components/polis/argument-comparison";
 import { CitationLinks, EvidenceBlock } from "@/components/polis/evidence-block";
-import { ImpactMechanism, ProcessStages, AiAssistedNote } from "@/components/polis/events";
+import { ProcessCard } from "@/components/polis/event-process";
+import { ImpactMechanism, AiAssistedNote } from "@/components/polis/events";
 import { Badge } from "@/components/ui/badge";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
-import { formatDate, formatPartialDate, plural } from "@/lib/format";
+import { formatDate, plural } from "@/lib/format";
 import { getContentUser } from "@/lib/session";
+import { localDate } from "@/lib/zoned-time";
 import { aiConfigured } from "@/modules/ai/provider";
-import { getPublishedEvent } from "@/modules/events/service";
+import { describeProcess, legalRefsOf } from "@/modules/events/procedure";
+import { getLegalPassages, getPublishedEvent } from "@/modules/events/service";
 import { THEME_LABEL } from "@/modules/events/themes";
 
 type Params = Promise<{ slug: string }>;
@@ -109,7 +112,7 @@ export default async function EventPage({ params }: { params: Params }) {
           <SignupGate
             path={path}
             title="Entenda este acontecimento por completo"
-            perks={["Situação atual e etapas", "Contexto, atores e instituições", "Impactos e argumentos atribuídos", "Fontes oficiais e discussões"]}
+            perks={["Situação atual e próximos passos", "Contexto, atores e instituições", "Impactos e argumentos atribuídos", "Fontes oficiais e discussões"]}
             className="mt-4"
           >
             Sem conta, você vê o resumo. Com uma conta, acompanha o que mudou, por que importa e de onde vem cada informação.
@@ -125,6 +128,14 @@ export default async function EventPage({ params }: { params: Params }) {
   const cite = (keys: string[]) => <CitationLinks keys={keys} numbers={numbers} />;
   const documented = c.impacts.filter((i) => i.kind === "DOCUMENTED");
   const possible = c.impacts.filter((i) => i.kind === "POSSIBLE");
+  const process = describeProcess({
+    procedure: c.procedure,
+    timeline: c.timeline,
+    asOf: c.status.asOf,
+    today: localDate(new Date()),
+    eventYear: Number(localDate(event.eventDate).slice(0, 4)),
+  });
+  const passages = await getLegalPassages(legalRefsOf(process));
 
   return (
     <article className="page-frame py-8 md:py-12">
@@ -139,26 +150,8 @@ export default async function EventPage({ params }: { params: Params }) {
           </p>
         </Section>
 
-        <Section id="situacao" icon="clock" tone="blue" title="Situação atual">
-          <div className="rounded-card bg-blue p-5">
-            <p className="text-lead font-semibold">
-              {c.status.label}
-              <span className="font-normal text-ink-soft"> · em {formatPartialDate(c.status.asOf)}</span>
-            </p>
-            <p className="mt-1 text-body">
-              {c.status.description}
-              {cite(c.status.sources)}
-            </p>
-          </div>
-          {c.timeline.length ? (
-            <div className="mt-6">
-              <h3 className="mb-4 text-lead font-semibold">Etapas documentadas</h3>
-              <ProcessStages
-                stages={c.timeline.map((t) => ({ date: t.date, label: t.label, citations: cite(t.sources) }))}
-                footer="Dependem do processo real. Uma proposta não vira automaticamente regra em vigor, e decisões provisórias podem mudar."
-              />
-            </div>
-          ) : null}
+        <Section id="situacao" icon="route" tone="blue" title="Situação atual e próximos passos">
+          <ProcessCard view={process} status={c.status} cite={cite} passages={passages} />
         </Section>
 
         <Section id="contexto" icon="layers" title="Contexto e atores envolvidos">

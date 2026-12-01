@@ -314,6 +314,7 @@ class SimulatedProvider implements AiProvider {
         impacts: [{ kind: "POSSIBLE", decision: "Sanção", change: "Estimativa de redução do imposto", group: "Contribuintes", conditions: "Estimativa do Ministério da Fazenda", refs: ["F1"] }],
         arguments: [],
         uncertainties: [],
+        procedure: { rite: "SEM_RITO", stage: "NENHUMA", house: "NAO_SE_APLICA", electionYear: 0, pending: [], refs: [] },
         unsupportedPoints: [],
       };
       return { data: draft as T, model: this.model, usage: { inputTokens: null, outputTokens: null } };

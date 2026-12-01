@@ -40,6 +40,7 @@ function draft(overrides: Partial<EventDraftOutput> = {}): EventDraftOutput {
     ],
     arguments: [],
     uncertainties: [],
+    procedure: { rite: "LEI_ORDINARIA", stage: "EM_VIGOR", house: "CAMARA", electionYear: 0, pending: [], refs: ["F1"] },
     unsupportedPoints: [],
     ...overrides,
   };
@@ -79,6 +80,20 @@ describe("event draft validation", () => {
       { model: "teste", asOf: "2026-11-21" },
     );
     expect(report.relationWarnings.some((w) => w.problem.includes("47"))).toBe(true);
+  });
+
+  it("keeps the rite and stage only when the evidence shows them and the stage belongs to the rite", () => {
+    const meta = { model: "teste", asOf: "2026-11-21" };
+    const { content } = validateEventDraft(draft(), pack.byRef, [], meta);
+    expect(content.procedure).toEqual({ rite: "LEI_ORDINARIA", stage: "EM_VIGOR", house: "CAMARA", year: null, pending: [], sources: ["lei-15100-2025"] });
+
+    const mismatched = validateEventDraft(draft({ procedure: { rite: "PEC", stage: "SANCAO", house: "CAMARA", electionYear: 0, pending: [], refs: ["F1"] } }), pack.byRef, [], meta);
+    expect(mismatched.content.procedure).toBeNull();
+    expect(mismatched.report.removedItems).toContainEqual({ section: "procedure", text: "PEC / SANCAO", reason: "etapa incompatível com o rito" });
+
+    const unsupported = validateEventDraft(draft({ procedure: { rite: "LEI_ORDINARIA", stage: "SANCAO", house: "NAO_SE_APLICA", electionYear: 0, pending: [], refs: ["F7"] } }), pack.byRef, [], meta);
+    expect(unsupported.content.procedure).toBeNull();
+    expect(unsupported.report.invalidReferences).toContain("F7");
   });
 });
 

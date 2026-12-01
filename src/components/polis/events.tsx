@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { cn, formatDate, formatPartialDate } from "@/lib/format";
+import { cn, formatDate } from "@/lib/format";
 import { THEME_LABEL } from "@/modules/events/themes";
 
 type TimelineEvent = { slug: string; title: string; eventDate: Date; themes: string[]; statusLabel: string; summary: string; updatedAt: Date; aiAssisted: boolean };
@@ -58,38 +58,6 @@ export function EventTimeline({ events }: { events: TimelineEvent[] }) {
           </article>
         </li>
       ))}
-    </ol>
-  );
-}
-
-/** Documented process stages; next steps depend on the real process. */
-export function ProcessStages({ stages, footer }: { stages: Array<{ date: string; label: string; citations?: ReactNode }>; footer?: ReactNode }) {
-  return (
-    <ol className="relative">
-      {stages.map((stage, index) => (
-        <li key={`${stage.date}-${index}`} className="grid grid-cols-[6.5rem_1.25rem_1fr] gap-x-3 sm:grid-cols-[8rem_1.25rem_1fr]">
-          <p className="pt-0.5 text-meta text-ink-soft">{stage.date ? formatPartialDate(stage.date) : "Sem data"}</p>
-          <div className="relative flex justify-center" aria-hidden="true">
-            <span className="absolute top-1.5 h-2.5 w-2.5 rounded-full bg-action" />
-            {index < stages.length - 1 || footer ? <span className="absolute top-5 bottom-0 w-px bg-line" /> : null}
-          </div>
-          <div className="pb-6">
-            <p className="font-semibold">
-              {stage.label}
-              {stage.citations}
-            </p>
-          </div>
-        </li>
-      ))}
-      {footer ? (
-        <li className="grid grid-cols-[6.5rem_1.25rem_1fr] gap-x-3 sm:grid-cols-[8rem_1.25rem_1fr]">
-          <p className="pt-0.5 text-meta text-ink-soft">Próximos passos</p>
-          <div className="relative flex justify-center" aria-hidden="true">
-            <span className="absolute top-1.5 h-2.5 w-2.5 rounded-full border-2 border-action bg-surface" />
-          </div>
-          <div className="pb-2 text-body text-ink-soft">{footer}</div>
-        </li>
-      ) : null}
     </ol>
   );
 }

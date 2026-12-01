@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
 import { generateDraftAction, saveEventAction, type AdminState } from "@/modules/admin/actions";
+import { localDate } from "@/lib/zoned-time";
 import { LIST_SECTIONS, SECTION_LABEL, type EventContent, type ListSection } from "@/modules/events/content";
+import { FRONT_OPTIONS, RITE_OPTIONS, describeProcess, type EventProcedure, type House } from "@/modules/events/procedure";
 import { EVENT_THEMES } from "@/modules/events/themes";
 
 type SourceOption = { key: string; title: string };
@@ -164,6 +166,130 @@ function Panel({ title, description, children }: { title: string; description?: 
   );
 }
 
+// General elections happen every four years; the 2026 one is the first with inauguration on 5 and 6 January.
+const ELECTION_YEARS = [2026, 2030, 2034, 2038];
+
+/** Rite and current stage of the event; the next steps shown on the page come from the rules of the rite. */
+function ProcedurePanel({
+  value,
+  onChange,
+  sources,
+  content,
+  eventDate,
+}: {
+  value: EventProcedure | null;
+  onChange: (next: EventProcedure | null) => void;
+  sources: SourceOption[];
+  content: EventContent;
+  eventDate: string;
+}) {
+  const rite = RITE_OPTIONS.find((option) => option.key === value?.rite) ?? null;
+  function chooseRite(key: string) {
+    const next = RITE_OPTIONS.find((option) => option.key === key);
+    if (!next) return onChange(null);
+    onChange({
+      rite: next.key,
+      stage: next.stages[0]?.key ?? "",
+      house: next.usesHouse ? (value?.house ?? null) : null,
+      year: next.usesYear ? (value?.year ?? null) : null,
+      pending: value?.pending ?? [],
+      sources: value?.sources.length ? value.sources : content.status.sources,
+    });
+  }
+  const today = localDate(new Date());
+  const preview = value
+    ? describeProcess({ procedure: value, timeline: content.timeline, asOf: content.status.asOf, today, eventYear: Number(eventDate.slice(0, 4)) || Number(today.slice(0, 4)) })
+    : null;
+
+  return (
+    <Panel
+      title={SECTION_LABEL.procedure}
+      description="Classifique o rito e a etapa na data de referência da situação. Os próximos passos publicados vêm das regras do rito, com base na Constituição; sem classificação, a página informa que não há passos exatos."
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <Input
+          id="ev-rite"
+          label="Rito"
+          kind="select"
+          value={value?.rite ?? ""}
+          onChange={chooseRite}
+          options={[{ value: "", label: "Não classificado" }, ...RITE_OPTIONS.map((option) => ({ value: option.key, label: option.name }))]}
+        />
+        {value && rite?.stages.length ? (
+          <Input id="ev-stage" label="Etapa atual" kind="select" value={value.stage} onChange={(v) => onChange({ ...value, stage: v })} options={rite.stages.map((stage) => ({ value: stage.key, label: stage.name }))} />
+        ) : null}
+        {value && rite?.usesHouse ? (
+          <Input
+            id="ev-house"
+            label="Casa onde começou"
+            kind="select"
+            value={value.house ?? ""}
+            onChange={(v) => onChange({ ...value, house: (v || null) as House | null })}
+            options={[
+              { value: "", label: "Não informada" },
+              { value: "CAMARA", label: "Câmara dos Deputados" },
+              { value: "SENADO", label: "Senado Federal" },
+            ]}
+          />
+        ) : null}
+        {value && rite?.usesYear ? (
+          <Input
+            id="ev-year"
+            label="Ano da eleição"
+            kind="select"
+            value={value.year ? String(value.year) : ""}
+            onChange={(v) => onChange({ ...value, year: v ? Number(v) : null })}
+            options={[{ value: "", label: "Ano da data do fato central" }, ...ELECTION_YEARS.map((year) => ({ value: String(year), label: String(year) }))]}
+          />
+        ) : null}
+      </div>
+      {value ? (
+        <>
+          <fieldset>
+            <legend className="text-meta font-semibold">Frentes em aberto, em paralelo</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {FRONT_OPTIONS.map((front) => {
+                const selected = value.pending.includes(front.key);
+                return (
+                  <button
+                    key={front.key}
+                    type="button"
+                    className="chip text-meta"
+                    aria-pressed={selected}
+                    onClick={() => onChange({ ...value, pending: selected ? value.pending.filter((k) => k !== front.key) : [...value.pending, front.key] })}
+                  >
+                    {selected ? <Icon name="check" size={14} /> : null}
+                    {front.name}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <SourcePicker label="Fontes que mostram a etapa" options={sources} value={value.sources} onChange={(s) => onChange({ ...value, sources: s })} />
+        </>
+      ) : null}
+      {preview ? (
+        <div className="rounded-card bg-paper p-4 text-meta">
+          <p className="font-semibold">Prévia do que a página mostra a seguir</p>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+            {preview.next.map((step) => (
+              <li key={step.id}>
+                {step.condition ? `${step.condition}: ` : ""}
+                {step.title}
+                {step.date ? ` (${step.dateKind === "until" ? "até " : ""}${step.date})` : ""}
+              </li>
+            ))}
+            {preview.closing ? <li>{preview.closing.text}</li> : null}
+            {preview.fronts.map((front) => (
+              <li key={front.key}>Em aberto: {front.title}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
 export function EventEditor({ event, sources, lessons, aiAvailable }: { event: EditableEvent; sources: SourceOption[]; lessons: LessonOption[]; aiAvailable: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState(event.title);
@@ -305,6 +431,8 @@ export function EventEditor({ event, sources, lessons, aiAvailable }: { event: E
         <Input id="ev-status-desc" label="Descrição" kind="textarea" value={content.status.description} onChange={(v) => update("status", { ...content.status, description: v })} />
         <SourcePicker label="Fontes" options={sources} value={content.status.sources} onChange={(s) => update("status", { ...content.status, sources: s })} />
       </Panel>
+
+      <ProcedurePanel value={content.procedure} onChange={(next) => update("procedure", next)} sources={sources} content={content} eventDate={eventDate} />
 
       {LIST_SECTIONS.map((section) => {
         const items = content[section] as unknown as Item[];
