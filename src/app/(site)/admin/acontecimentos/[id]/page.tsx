@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PublishEventForm } from "@/components/admin/admin-forms";
+import { PreviousEventForm, PublishEventForm } from "@/components/admin/admin-forms";
 import { EventEditor } from "@/components/admin/event-editor";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { db } from "@/lib/db";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { attachSourceAction, detachSourceAction, linkLessonAction, unlinkLessonAction, unpublishEventAction } from "@/modules/admin/actions";
 import { EVENT_STATUS_LABEL } from "@/modules/admin/labels";
 import { aiConfigured } from "@/modules/ai/provider";
 import type { DraftReport } from "@/modules/ai/reference-check";
 import { EMPTY_EVENT_CONTENT, SECTION_LABEL, eventContentSchema } from "@/modules/events/content";
-import { evaluatePublication, getEventForAdmin } from "@/modules/events/service";
+import { evaluatePublication, getEventForAdmin, listPossiblePreviousEvents } from "@/modules/events/service";
 
 export const metadata: Metadata = { title: "Editar acontecimento" };
 
@@ -23,7 +23,7 @@ export default async function AdminEventPage({ params }: { params: Params }) {
   const { id } = await params;
   const event = await getEventForAdmin(id.slice(0, 40));
   if (!event) notFound();
-  const [{ check }, approvedSources, lessons] = await Promise.all([
+  const [{ check }, approvedSources, lessons, previousOptions] = await Promise.all([
     evaluatePublication(event.id),
     db.source.findMany({
       where: { reviewStatus: "APPROVED", eventSources: { none: { eventId: event.id } } },
@@ -35,6 +35,7 @@ export default async function AdminEventPage({ params }: { params: Params }) {
       orderBy: [{ module: { number: "asc" } }, { number: "asc" }],
       select: { id: true, slug: true, title: true, module: { select: { slug: true, title: true } } },
     }),
+    listPossiblePreviousEvents(event.id),
   ]);
   const parsed = eventContentSchema.safeParse(event.content);
   const content = parsed.success ? parsed.data : EMPTY_EVENT_CONTENT;
@@ -138,6 +139,63 @@ export default async function AdminEventPage({ params }: { params: Params }) {
                 </div>
               </form>
             ) : null}
+          </section>
+
+          <section aria-labelledby="acompanhamento" className="surface-card p-5">
+            <h2 id="acompanhamento" className="flex items-center gap-2 text-lead font-semibold">
+              <Icon name="history" size={20} className="flex-none text-lilac-ink" /> Acompanhamento da matéria
+            </h2>
+            <p className="mt-1 text-meta text-ink-soft">
+              Cada nova etapa de uma matéria é um novo acontecimento, ligado ao anterior. A busca automática faz o vínculo pelos identificadores abaixo; corrija aqui se precisar.
+            </p>
+            <p className="mt-3 text-meta">
+              <span className="font-semibold">Identificadores:</span>{" "}
+              {event.identifiersAt === null ? (
+                <span className="text-ink-soft">ainda não calculados; a próxima busca automática ou o próximo salvamento calcula</span>
+              ) : event.identifiers.length ? (
+                event.identifiers.join(" · ")
+              ) : (
+                <span className="text-ink-soft">nenhum reconhecido (projeto, lei, veto, ação no STF ou eleição)</span>
+              )}
+            </p>
+            {event.previousEvent ? (
+              <p className="mt-2 text-meta">
+                <span className="font-semibold">Atualiza:</span>{" "}
+                <Link href={`/admin/acontecimentos/${event.previousEvent.id}`} className="text-link">
+                  {event.previousEvent.title}
+                </Link>{" "}
+                <span className="text-ink-soft">
+                  ({formatDate(event.previousEvent.eventDate)} · {EVENT_STATUS_LABEL[event.previousEvent.status]})
+                </span>
+              </p>
+            ) : null}
+            {event.nextEvents.length ? (
+              <div className="mt-2 text-meta">
+                <p className="font-semibold">Atualizado por:</p>
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
+                  {event.nextEvents.map((next) => (
+                    <li key={next.id}>
+                      <Link href={`/admin/acontecimentos/${next.id}`} className="text-link">
+                        {next.title}
+                      </Link>{" "}
+                      <span className="text-ink-soft">
+                        ({formatDate(next.eventDate)} · {EVENT_STATUS_LABEL[next.status]})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="mt-4 border-t border-line-soft pt-4">
+              <PreviousEventForm
+                eventId={event.id}
+                currentId={event.previousEventId}
+                options={previousOptions.map((option) => ({
+                  id: option.id,
+                  label: `${formatDate(option.eventDate)} · ${option.title.length > 90 ? `${option.title.slice(0, 89)}…` : option.title}${option.status === "PUBLISHED" ? "" : ` (${EVENT_STATUS_LABEL[option.status]})`}`,
+                }))}
+              />
+            </div>
           </section>
 
           {report ? (

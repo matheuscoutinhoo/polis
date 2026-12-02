@@ -9,6 +9,7 @@ import {
   addExcerptAction,
   createEventAction,
   createSourceAction,
+  linkPreviousEventAction,
   publishEventAction,
   resolveFlagAction,
   resolveReportAction,
@@ -242,6 +243,36 @@ export function PublishEventForm({ eventId, publishable, autoPublished = false }
         </SubmitButton>
       </div>
       {!publishable ? <p className="text-meta text-ink-soft">Resolva os bloqueios da verificação para publicar.</p> : null}
+    </form>
+  );
+}
+
+/** Which earlier event this one updates: the search links new stages of a matter; editors fix or set the link here. */
+export function PreviousEventForm({ eventId, currentId, options }: { eventId: string; currentId: string | null; options: Array<{ id: string; label: string }> }) {
+  const [state, action] = useActionState(linkPreviousEventAction, INITIAL);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <Result state={state} />
+      <input type="hidden" name="eventId" value={eventId} />
+      <SelectField
+        id="previous-event"
+        name="previousEventId"
+        label="Este acontecimento atualiza"
+        defaultValue={currentId ?? ""}
+        hint="A página pública mostra o vínculo nos dois sentidos e a sequência de publicações da matéria."
+      >
+        <option value="">Nenhum: é a primeira publicação da matéria</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </SelectField>
+      <div>
+        <SubmitButton variant="secondary" size="sm" pendingLabel="Salvando...">
+          Salvar vínculo
+        </SubmitButton>
+      </div>
     </form>
   );
 }

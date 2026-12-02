@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { AiFailureError, setAiProviderForTesting, type AiProvider, type StructuredRequest } from "@/modules/ai/provider";
 import type { EventDraftOutput } from "@/modules/ai/schemas";
+import { EMPTY_EVENT_CONTENT } from "@/modules/events/content";
 import { NEWS_FEEDS } from "@/modules/events/ingest/feeds";
 import { runEventIngestion, runScheduledIngestionIfDue, startIngestionRun } from "@/modules/events/ingest/service";
-import { listPublishedEvents } from "@/modules/events/service";
+import { getEventThread, listPublishedEvents } from "@/modules/events/service";
 import { resetDatabase } from "../support/fixtures";
 
 const NOW = new Date("2026-11-27T20:00:00Z");
@@ -164,11 +165,83 @@ describe("busca automática de acontecimentos", () => {
     expect(second).toMatchObject({ status: "SUCCESS", created: 0 });
     expect(second.details.items.filter((i) => i.decision === "duplicate").map((i) => i.reason)).toEqual([
       expect.stringMatching(/^já importada em “Sancionada lei/),
-      expect.stringMatching(/^mesmo assunto de “Sancionada lei/),
+      expect.stringMatching(/^mesma decisão de “Sancionada lei/),
       expect.stringMatching(/^já importada em “Comissão aprova punição/),
     ]);
     expect(await db.event.count()).toBe(2);
     expect(await db.source.count()).toBe(2);
+  });
+
+  it("publica a nova etapa de uma matéria já coberta como novo acontecimento, ligado ao anterior", async () => {
+    setAiProviderForTesting(fakeProvider());
+    // Published by the editorial team 23 days earlier, before the identifiers existed: the search indexes it first.
+    const approval = await db.event.create({
+      data: {
+        slug: "senado-aprova-educacao-basica-obrigatoria",
+        title: "Senado aprova educação básica obrigatória dos 4 aos 17 anos",
+        status: "PUBLISHED",
+        eventDate: new Date("2026-11-04T12:00:00Z"),
+        createdAt: new Date("2026-11-04T15:00:00Z"),
+        publishedAt: new Date("2026-11-04T15:00:00Z"),
+        themes: ["educacao"],
+        statusLabel: "Aprovado no Senado",
+        content: {
+          ...EMPTY_EVENT_CONTENT,
+          summary: { text: "O Senado aprovou o projeto que torna obrigatória a educação básica dos 4 aos 17 anos.", sources: [] },
+          timeline: [{ date: "2026-11-04", label: "O Plenário do Senado aprova o PL 2.234/2024.", sources: [] }],
+        },
+      },
+    });
+
+    const result = await runEventIngestion({ trigger: "CLI", now: NOW, fetchImpl: stubFetch(FEEDS) });
+    expect(result).toMatchObject({ created: 2, published: 1 });
+
+    const indexed = await db.event.findUniqueOrThrow({ where: { id: approval.id } });
+    expect(indexed.identifiersAt).not.toBeNull();
+    expect(indexed.identifiers).toEqual(["PL 2234/2024"]);
+    // Recognizing the matter is not an editorial change: the date shown as the last update stays.
+    expect(indexed.updatedAt).toEqual(approval.updatedAt);
+
+    const sanction = await db.event.findFirstOrThrow({ where: { status: "PUBLISHED", id: { not: approval.id } } });
+    expect(sanction.previousEventId).toBe(approval.id);
+    expect(sanction.identifiers).toEqual(expect.arrayContaining(["LEI 15555", "PL 2234/2024"]));
+    expect(sanction.editorNotes).toContain("Nova etapa de matéria já coberta");
+    const item = result.details.items.find((i) => i.eventId === sanction.id);
+    expect(item).toMatchObject({ decision: "published", previousEventId: approval.id });
+    expect(item?.reason).toMatch(/^nova etapa de “Senado aprova educação básica/);
+
+    // Both posts point to each other, and the thread lists them in order.
+    expect((await getEventThread(sanction.id)).map((e) => e.id)).toEqual([approval.id, sanction.id]);
+    const listed = await listPublishedEvents();
+    expect(listed.find((e) => e.id === sanction.id)?.previousEvent?.slug).toBe(approval.slug);
+    expect(listed.find((e) => e.id === approval.id)?.nextEvents.map((e) => e.slug)).toEqual([sanction.slug]);
+  });
+
+  it("não transforma em atualização uma etapa anterior lida depois da seguinte", async () => {
+    const plenary = `<item>
+  <title>Senado aprova PEC da Segurança Pública em dois turnos; texto vai à promulgação</title>
+  <link>https://www12.senado.leg.br/noticias/materias/2026/11/27/senado-aprova-pec-da-seguranca-publica</link>
+  <description>O Plenário do Senado aprovou nesta sexta-feira (27), em dois turnos, a proposta de emenda à Constituição (PEC) 18/2025, que reorganiza a segurança pública e dá status constitucional ao Sistema Único de Segurança Pública.
+No primeiro turno, foram 64 votos favoráveis e 8 contrários; no segundo, 63 a 9. Eram necessários ao menos 49 votos em cada turno.
+Como já havia sido aprovado pela Câmara dos Deputados sem mudanças, o texto segue para promulgação em sessão do Congresso Nacional.</description>
+  <author>Da Agência Senado</author>
+  <pubDate>2026-11-27T19:30:00Z</pubDate>
+</item>`;
+    const committee = `<item>
+  <title>CCJ do Senado aprova PEC da Segurança Pública</title>
+  <link>https://www12.senado.leg.br/noticias/materias/2026/11/27/ccj-aprova-pec-da-seguranca-publica</link>
+  <description>A Comissão de Constituição e Justiça (CCJ) aprovou nesta sexta-feira (27) a PEC 18/2025, que reorganiza a segurança pública e dá status constitucional ao Sistema Único de Segurança Pública.
+O relator recomendou a aprovação do texto que veio da Câmara dos Deputados, sem mudanças, para que a proposta não precise voltar para a outra Casa.
+Com o parecer da comissão, a proposta segue para o Plenário, onde precisa de ao menos 49 votos em dois turnos de votação.</description>
+  <author>Da Agência Senado</author>
+  <pubDate>2026-11-27T13:00:00Z</pubDate>
+</item>`;
+    // The plenary vote scores higher and is read first; the committee vote of the same morning is a stage it already passed.
+    const result = await runEventIngestion({ trigger: "CLI", now: NOW, dryRun: true, fetchImpl: stubFetch({ senado: senadoFeed(committee + plenary), camara: camaraFeed("") }) });
+    const report = (title: string) => result.details.items.find((item) => item.title.startsWith(title));
+    expect(report("Senado aprova PEC")).toMatchObject({ decision: "found", reason: "seria importada" });
+    expect(report("CCJ do Senado")).toMatchObject({ decision: "duplicate", reason: expect.stringMatching(/^etapa já superada por “Senado aprova PEC/) });
+    expect(await db.event.count()).toBe(0);
   });
 
   it("sem IA, registra as notícias encontradas e não cria nada", async () => {

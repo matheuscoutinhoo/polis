@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { BRASILIA_TIME_ZONE, wallClock } from "@/lib/zoned-time";
 import { checkEventPublication, eventContentSchema, publicEventContent, EMPTY_EVENT_CONTENT, type EventContent } from "./content";
+import { refreshEventIdentifiers } from "./ingest/matters";
 import { RELATIVE_PERIODS, periodRange, type PeriodRange, type RelativePeriod } from "./periods";
 import type { LegalRef } from "./procedure";
 import { isEventTheme } from "./themes";
@@ -47,6 +48,14 @@ export async function listPublishedEvents(options: PublishedEventsFilter & { ski
       content: true,
       aiAssisted: true,
       autoPublished: true,
+      // The update chain, for the visual link between posts about the same matter.
+      previousEvent: { select: { slug: true, title: true, status: true, isDemo: true } },
+      nextEvents: {
+        where: { status: "PUBLISHED", isDemo: false },
+        orderBy: [{ eventDate: "desc" }, { createdAt: "desc" }],
+        take: 1,
+        select: { slug: true, title: true, eventDate: true },
+      },
     },
   });
 }
@@ -154,6 +163,81 @@ export async function getLegalPassages(refs: LegalRef[]): Promise<Map<string, { 
   return passages;
 }
 
+// Updates of a matter -------------------------------------------------------------
+
+/** Longest chain followed when walking the updates of a matter (also stops a cycle). */
+const MAX_CHAIN = 40;
+
+export type ThreadEvent = { id: string; slug: string; title: string; eventDate: Date; statusLabel: string };
+
+/** Ids of every event linked to this one by updates, earlier and later, whatever their status. */
+async function chainIds(eventId: string): Promise<string[]> {
+  const rows = await db.$queryRaw<Array<{ id: string }>>`
+    WITH RECURSIVE earlier AS (
+      SELECT id, "previousEventId", 0 AS depth FROM events WHERE id = ${eventId}
+      UNION ALL
+      SELECT e.id, e."previousEventId", earlier.depth + 1 FROM events e JOIN earlier ON e.id = earlier."previousEventId" WHERE earlier.depth < ${MAX_CHAIN}
+    ),
+    root AS (SELECT id FROM earlier ORDER BY depth DESC LIMIT 1),
+    later AS (
+      SELECT id, 0 AS depth FROM root
+      UNION ALL
+      SELECT e.id, later.depth + 1 FROM events e JOIN later ON e."previousEventId" = later.id WHERE later.depth < ${MAX_CHAIN}
+    )
+    SELECT DISTINCT id FROM later`;
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Published posts about the same matter as this event, oldest first: each update
+ * is a new event linked to the previous one. Empty when there is no other post.
+ * Unpublished links in the middle are skipped, so the chain stays connected.
+ */
+export async function getEventThread(eventId: string): Promise<ThreadEvent[]> {
+  const ids = await chainIds(eventId);
+  if (ids.length < 2) return [];
+  const events = await db.event.findMany({
+    where: { id: { in: ids }, status: "PUBLISHED", isDemo: false },
+    orderBy: [{ eventDate: "asc" }, { createdAt: "asc" }],
+    select: { id: true, slug: true, title: true, eventDate: true, statusLabel: true },
+  });
+  return events.length > 1 ? events : [];
+}
+
+/** Events that came after this one in its chain of updates (they cannot become its previous one). */
+async function laterIds(eventId: string): Promise<Set<string>> {
+  const rows = await db.$queryRaw<Array<{ id: string }>>`
+    WITH RECURSIVE later AS (
+      SELECT id, 0 AS depth FROM events WHERE "previousEventId" = ${eventId}
+      UNION ALL
+      SELECT e.id, later.depth + 1 FROM events e JOIN later ON e."previousEventId" = later.id WHERE later.depth < ${MAX_CHAIN}
+    )
+    SELECT DISTINCT id FROM later`;
+  return new Set(rows.map((row) => row.id));
+}
+
+/** Events an editor can choose as the one this event updates: any other event, except its own updates. */
+export async function listPossiblePreviousEvents(eventId: string, take = 300) {
+  const excluded = await laterIds(eventId);
+  const events = await db.event.findMany({
+    where: { id: { not: eventId }, isDemo: false, status: { not: "ARCHIVED" } },
+    orderBy: [{ eventDate: "desc" }, { createdAt: "desc" }],
+    take: take + excluded.size,
+    select: { id: true, title: true, eventDate: true, status: true },
+  });
+  return events.filter((event) => !excluded.has(event.id)).slice(0, take);
+}
+
+/** Links an event to the earlier one it updates (or removes the link), refusing loops. */
+export async function setPreviousEvent(eventId: string, previousId: string | null) {
+  if (previousId) {
+    if (previousId === eventId) throw new Error("Um acontecimento não pode ser atualização de si mesmo.");
+    if ((await laterIds(eventId)).has(previousId)) throw new Error("Esse acontecimento já é uma atualização deste. Escolha um acontecimento anterior.");
+    if (!(await db.event.findUnique({ where: { id: previousId }, select: { id: true } }))) throw new Error("Acontecimento anterior não encontrado.");
+  }
+  await db.event.update({ where: { id: eventId }, data: { previousEventId: previousId } });
+}
+
 export const ADMIN_EVENT_FILTERS = ["DRAFT", "IN_REVIEW", "PUBLISHED", "AUTOMATIC"] as const;
 export type AdminEventFilter = (typeof ADMIN_EVENT_FILTERS)[number];
 
@@ -185,6 +269,8 @@ export async function getEventForAdmin(id: string) {
     include: {
       sources: { include: { source: { select: { ...publicSourceSelect, excerpts: { select: { id: true, locator: true, text: true } } } } } },
       lessons: { include: { lesson: { select: { id: true, title: true, slug: true, module: { select: { slug: true, title: true } } } } } },
+      previousEvent: { select: { id: true, title: true, eventDate: true, status: true } },
+      nextEvents: { orderBy: [{ eventDate: "asc" }, { createdAt: "asc" }], select: { id: true, title: true, eventDate: true, status: true } },
     },
   });
 }
@@ -206,6 +292,8 @@ export async function createEventDraft(input: {
   editorNotes?: string | null;
   isDemo?: boolean;
   origin?: "EDITORIAL" | "AUTOMATIC";
+  /** Earlier event about the same matter that this one updates. */
+  previousEventId?: string | null;
 }) {
   const base = slugify(input.title) || "acontecimento";
   let slug = base;
@@ -222,6 +310,7 @@ export async function createEventDraft(input: {
       isDemo: Boolean(input.isDemo),
       origin: input.origin ?? "EDITORIAL",
       status: "DRAFT",
+      previousEventId: input.previousEventId ?? null,
     },
   });
 }
@@ -231,7 +320,7 @@ export async function saveEventContent(id: string, input: { title: string; event
   const current = await db.event.findUnique({ where: { id }, select: { status: true } });
   if (!current) throw new Error("Acontecimento não encontrado.");
   const content = eventContentSchema.parse(input.content);
-  return db.event.update({
+  const saved = await db.event.update({
     where: { id },
     data: {
       title: input.title,
@@ -243,6 +332,9 @@ export async function saveEventContent(id: string, input: { title: string; event
       status: current.status === "PUBLISHED" ? "IN_REVIEW" : current.status,
     },
   });
+  // The title and the documented stages name the matter: the search recognizes its next stages by them.
+  await refreshEventIdentifiers([id]);
+  return saved;
 }
 
 export async function evaluatePublication(id: string) {

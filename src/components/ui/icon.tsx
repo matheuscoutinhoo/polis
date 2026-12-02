@@ -91,6 +91,12 @@ const paths = {
       <path d="M8.25 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.75" />
     </>
   ),
+  history: (
+    <>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 8.9" />
+      <path d="M4.5 4.75V8.9h4.15M12 8.25V12l2.75 1.75" />
+    </>
+  ),
   // Topic glyphs: each study area has its own shape, distinct from the navigation icons.
   sprout: (
     <>

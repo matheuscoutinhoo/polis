@@ -111,6 +111,30 @@ test("cadastro, questionário completo, resultado, primeira lição com XP sem d
   await inauguration.getByText("Base: Constituição, art. 82", { exact: true }).click();
   await expect(inauguration.getByText(/terá início em 5 de janeiro do ano seguinte ao de sua eleição/)).toBeVisible();
 
+  // A new stage of a matter is a new post linked to the earlier one: each page points to the other and the list shows the link.
+  const update = "Exemplo de teste: nova etapa da lei dos celulares nas escolas";
+  await query(
+    `INSERT INTO events (id, slug, title, status, "eventDate", themes, "statusLabel", content, "publishedAt", "updatedAt", "previousEventId")
+     SELECT 'e2e-atualizacao', 'e2e-atualizacao-celulares', $1, 'PUBLISHED', '2026-02-02 12:00:00', themes, 'Em vigor', content, now(), now(), id
+     FROM events WHERE slug = 'lei-15100-celulares-escolas'`,
+    [update],
+  );
+  await query(
+    `INSERT INTO event_sources ("eventId", "sourceId")
+     SELECT 'e2e-atualizacao', es."sourceId" FROM event_sources es JOIN events e ON e.id = es."eventId" WHERE e.slug = 'lei-15100-celulares-escolas'`,
+  );
+  await page.goto("/acontecimentos/lei-15100-celulares-escolas");
+  const newer = page.getByRole("link", { name: /Há uma atualização mais recente/ });
+  await expect(newer).toContainText(update);
+  await newer.click();
+  await expect(page).toHaveURL(/\/acontecimentos\/e2e-atualizacao-celulares$/);
+  await expect(page.locator("p", { hasText: "Atualização de" }).getByRole("link", { name: /^Lei 15\.100\/2025/ })).toBeVisible();
+  const thread = page.getByRole("list", { name: "Acontecimentos desta matéria" });
+  await expect(thread.getByRole("listitem")).toHaveCount(2);
+  await expect(thread.getByRole("listitem").last()).toContainText("Você está aqui");
+  await page.goto("/acontecimentos");
+  await expect(page.getByRole("list", { name: "Outras publicações desta matéria" }).first()).toContainText("Lei 15.100/2025");
+
   // First lesson of the path (common foundations for everyone).
   const first = MODULES.find((m) => m.stage === "FOUNDATIONS")!;
   const lesson = first.lessons[0];

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AiAssistedNote } from "@/components/polis/events";
+import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ProgressBar } from "@/components/ui/progress";
@@ -155,9 +156,17 @@ async function RecentEvents() {
       <ul className="mt-5 grid gap-4 md:grid-cols-3">
         {events.map((event) => {
           const content = eventContentSchema.safeParse(event.content);
+          const isUpdate = event.previousEvent?.status === "PUBLISHED" && !event.previousEvent.isDemo;
           return (
             <li key={event.id} className="surface-card flex flex-col p-5">
-              <p className="text-meta text-ink-soft">{formatDate(event.eventDate)}</p>
+              <p className="flex flex-wrap items-center gap-2 text-meta text-ink-soft">
+                {formatDate(event.eventDate)}
+                {isUpdate ? (
+                  <Badge tone="lilac">
+                    <Icon name="history" size={14} /> Atualização
+                  </Badge>
+                ) : null}
+              </p>
               <h3 className="mt-1 text-lead font-semibold leading-snug">
                 <Link href={`/acontecimentos/${event.slug}`} className="hover:text-action-hover">
                   {event.title}

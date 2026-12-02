@@ -52,6 +52,14 @@ function ItemRow({ item }: { item: ItemReport }) {
             </>
           ) : null}
           {item.reason ? ` · ${item.reason}` : null}
+          {item.previousEventId ? (
+            <>
+              {" · "}
+              <Link href={`/admin/acontecimentos/${item.previousEventId}`} className="text-link">
+                acontecimento anterior
+              </Link>
+            </>
+          ) : null}
         </span>
       </span>
     </li>
@@ -122,7 +130,7 @@ export function IngestionPanel({ runs, settings, aiReady, now }: { runs: Run[]; 
           </h2>
           <p className="mt-1 text-meta text-ink-soft">
             {settings.enabled
-              ? `Às ${hours} (${zone}), lê as notícias ${list.format(NEWS_FEEDS.map((feed) => `da ${feed.label}`))} e transforma decisões (aprovações, sanções, vetos) em acontecimentos: até ${plural(settings.maxPublished, "publicação", "publicações")} por busca, só depois do portão de evidências e de verificações extras; o que não passa fica como rascunho para revisão. Próxima busca: ${formatDateTime(nextSlot(now, settings.hours, settings.timeZone))}.`
+              ? `Às ${hours} (${zone}), lê as notícias ${list.format(NEWS_FEEDS.map((feed) => `da ${feed.label}`))} e transforma decisões (aprovações, sanções, vetos) em acontecimentos; novas etapas de matérias já cobertas viram atualizações ligadas ao acontecimento anterior. Até ${plural(settings.maxPublished, "publicação", "publicações")} por busca, só depois do portão de evidências e de verificações extras; o que não passa fica como rascunho para revisão. Próxima busca: ${formatDateTime(nextSlot(now, settings.hours, settings.timeZone))}.`
               : "Agendamento desativado neste servidor (EVENTS_AUTO_FETCH=off ou ambiente de desenvolvimento). “Buscar agora” e npm run events:fetch continuam disponíveis."}
           </p>
           {!aiReady ? (

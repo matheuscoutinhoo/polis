@@ -3,9 +3,11 @@ import { localDate } from "@/lib/zoned-time";
 import type { DraftReport } from "@/modules/ai/reference-check";
 import { EMPTY_EVENT_CONTENT, type EventContent } from "@/modules/events/content";
 import { autoPublishProblems } from "@/modules/events/ingest/audit";
+import { decisionKind, eventIdentifiers, OTHER_DECISION, relateToKnown, type KnownMatter } from "@/modules/events/ingest/matters";
 import { itemParagraphs, parseRss } from "@/modules/events/ingest/rss";
 import { isRunDue, latestSlot, nextSlot, readIngestionSettings } from "@/modules/events/ingest/schedule";
 import { classifyThemes, extractIdentifiers, relevance, titleSimilarity } from "@/modules/events/ingest/select";
+import { EVENTS } from "../../prisma/seed-data/events";
 
 const SENADO = `<?xml version="1.0" encoding="utf-8" ?>
 <rss version="2.0"><channel><title>Senado Federal</title>
@@ -109,6 +111,161 @@ describe("seleção de notícias", () => {
   it("reconhece a mesma notícia publicada pelas duas agências", () => {
     expect(titleSimilarity("Comissão mista aprova relatório preliminar do Orçamento de 2027", "CMO aprova relatório preliminar do Orçamento de 2027")).toBeGreaterThanOrEqual(0.5);
     expect(titleSimilarity("Comissão aprova punição para deepfakes em campanha eleitoral", "Comissão aprova carga horária mínima para Filosofia no ensino médio")).toBeLessThan(0.5);
+  });
+});
+
+describe("atualizações de acontecimentos já cobertos", () => {
+  it("reconhece vetos, ações no STF e eleições, só quando a manchete trata delas", () => {
+    expect(extractIdentifiers("Congresso derruba vetos à lei do licenciamento", ["Os parlamentares derrubaram parte do Veto 29/2025 à Lei 15.190/2025."], 2026)).toEqual(["VET 29/2025", "LEI 15190"]);
+    expect(extractIdentifiers("STF suspende trecho da lei", ["Nas ADIs 7913, 7916 e 7919, o relator suspendeu dispositivos; 30 deputados recorreram."], 2026)).toEqual([
+      "ADI 7913",
+      "ADI 7916",
+      "ADI 7919",
+    ]);
+    expect(extractIdentifiers("TSE diploma Lula e Alckmin", ["O tribunal diplomou os eleitos nas eleições de 2026."], 2026)).toEqual(["ELEICOES 2026"]);
+    // An election or a law only cited as context is not the matter of the news.
+    expect(extractIdentifiers("Comissão aprova punição para deepfakes", ["A regra vale a partir das eleições de 2026 e altera a Lei 9.504/1997."], 2026)).toEqual([]);
+  });
+
+  it("não toma por matéria de uma votação a eleição ou a lei que ela só menciona", () => {
+    const lead = ["A proposta chega ao plenário antes das eleições de 2026 e altera a Lei 13.675/2018."];
+    // "Primeiro turno" of a vote and "posse de armas" are not steps of an election.
+    expect(extractIdentifiers("Câmara aprova em primeiro turno PEC da Segurança Pública", lead, 2026)).toEqual([]);
+    expect(extractIdentifiers("Comissão aprova projeto que flexibiliza posse de armas", lead, 2026)).toEqual([]);
+    // "Segue para promulgação" announces the vote, not a law.
+    expect(extractIdentifiers("Senado aprova PEC 18/2025; texto segue para promulgação", lead, 2026)).toEqual(["PEC 18/2025"]);
+    // An event about a bill is about the bill, even if its context mentions the election.
+    const content: EventContent = {
+      ...EMPTY_EVENT_CONTENT,
+      context: { text: "A votação ocorre a poucos meses das eleições de 2026.", sources: [] },
+      timeline: [{ date: "2026-03-04", label: "Câmara aprova a PEC 18/2025 em primeiro turno", sources: [] }],
+    };
+    expect(eventIdentifiers("Eleições de 2026 pressionam a agenda da segurança pública", content, 2026)).toEqual(["PEC 18/2025"]);
+  });
+
+  it("identifica a matéria dos acontecimentos pelo título, pelo resumo e pelos números das etapas documentadas", () => {
+    const ids = Object.fromEntries(EVENTS.map((event) => [event.slug, eventIdentifiers(event.title, event.content, 2026)]));
+    expect(ids["lei-15100-celulares-escolas"]).toEqual(["LEI 15100", "PL 104/2015", "PL 4932/2024"]);
+    expect(ids["lei-15211-eca-digital"]).toEqual(["LEI 15211", "PL 2628/2022", "VET 32/2025"]);
+    expect(ids["lei-15270-ir-isencao-ate-5-mil"]).toEqual(expect.arrayContaining(["LEI 15270", "PL 1087/2025", "ADI 7912", "ADI 7934"]));
+    expect(ids["eleicoes-gerais-2026"]).toEqual(["ELEICOES 2026"]);
+  });
+
+  it("distingue a decisão de cada manchete, com a Casa da votação", () => {
+    const kinds = (titles: Array<[string, "CAMARA" | "SENADO"]>) => titles.map(([title, house]) => decisionKind(title, house));
+    expect(
+      kinds([
+        ["Câmara aprova projeto que isenta IR de quem ganha até R$ 5 mil", "CAMARA"],
+        ["Senado aprova isenção do IR; texto vai à sanção", "CAMARA"],
+        ["Plenário aprova MP do salário mínimo", "SENADO"],
+        ["Aprovado na CAE projeto que muda o Simples", "SENADO"],
+        ["Sancionada com vetos lei do licenciamento", "SENADO"],
+        ["Lei 15.555 amplia a educação obrigatória", "CAMARA"],
+        ["Lula veta trecho de projeto sobre agrotóxicos", "SENADO"],
+        ["Congresso derruba vetos à lei do licenciamento", "SENADO"],
+        ["Lei que proíbe celulares nas escolas entra em vigor", "CAMARA"],
+        ["STF suspende trecho da lei de licenciamento", "SENADO"],
+        ["Senado aprova indicação de ministro do STF", "SENADO"],
+        ["TSE diploma Lula e Alckmin", "SENADO"],
+        ["Governadores tomam posse nos estados", "SENADO"],
+        ["Comissão aprova projeto que flexibiliza posse de armas", "CAMARA"],
+        // The final vote, not the promulgation or sanction it announces; the promulgation itself is a later stage.
+        ["Senado aprova PEC da Segurança Pública; texto segue para promulgação", "CAMARA"],
+        ["Vai à promulgação PEC que amplia o foro de prefeitos", "SENADO"],
+        ["Aprovado na CAE, vai à sanção projeto que muda o Simples", "SENADO"],
+        ["Congresso promulga PEC da Segurança Pública", "SENADO"],
+      ]),
+    ).toEqual([
+      "plenario-camara",
+      "plenario-senado",
+      "plenario-senado",
+      "comissao-senado",
+      "sancao",
+      "sancao",
+      "veto",
+      "analise-de-veto",
+      "vigencia",
+      "judicial",
+      "plenario-senado",
+      "diplomacao",
+      "posse-governadores",
+      "comissao-camara",
+      "plenario-senado",
+      "plenario-senado",
+      "comissao-senado",
+      "promulgacao",
+    ]);
+  });
+
+  it("seleciona as etapas finais de projetos e de eleições, sem confundir posse de armas com posse em cargo", () => {
+    expect(relevance("Vai à sanção projeto que cria cadastro nacional de pessoas desaparecidas", []).excluded).toBeNull();
+    expect(relevance("TSE diploma Lula e Alckmin", []).reasons).toContain("diplomação dos eleitos");
+    expect(relevance("Deputados eleitos tomam posse na Câmara", []).excluded).toBeNull();
+    expect(relevance("Comissão aprova projeto que flexibiliza posse de armas", []).reasons).not.toContain("posse de eleitos");
+  });
+
+  describe("relação com o que o site já publicou", () => {
+    const NOW = new Date("2026-12-10T12:00:00Z");
+    const HOUR = 60 * 60 * 1000;
+    const daysAgo = (days: number) => NOW.getTime() - days * 24 * HOUR;
+    const known = (overrides: Partial<KnownMatter>): KnownMatter => ({
+      id: "e1",
+      slug: "camara-aprova-isencao",
+      title: "Câmara aprova isenção do IR para quem ganha até R$ 5 mil",
+      status: "PUBLISHED",
+      date: daysAgo(2),
+      createdAt: daysAgo(2),
+      newsAt: null,
+      identifiers: ["PL 1087/2025"],
+      kind: "plenario-camara",
+      ...overrides,
+    });
+    // News published `hoursAgo` before NOW (day in Brasília).
+    const news = (title: string, identifiers: string[], kind: string, hoursAgo = 1) => {
+      const at = NOW.getTime() - hoursAgo * HOUR;
+      return { title, identifiers, kind, at, day: localDate(new Date(at)) };
+    };
+
+    it("a mesma decisão noticiada pela outra agência é a mesma história", () => {
+      const relation = relateToKnown(news("Deputados aprovam projeto que isenta o IR até R$ 5 mil", ["PL 1087/2025"], "plenario-camara"), [known({})], NOW);
+      expect(relation).toMatchObject({ relation: "duplicate", event: { id: "e1" } });
+      // A sanction with vetoes is one act: "sanciona" by one agency, "veta trecho" by the other.
+      const sanctioned = known({ title: "Lula sanciona com vetos lei da isenção do IR", identifiers: ["PL 1087/2025", "LEI 15270"], kind: "sancao" });
+      expect(relateToKnown(news("Lula veta trecho da lei que isenta IR", ["LEI 15270"], "veto"), [sanctioned], NOW)).toMatchObject({ relation: "duplicate" });
+    });
+
+    it("a etapa seguinte, mesmo poucos dias depois, é uma atualização ligada à publicação anterior", () => {
+      const senate = news("Senado aprova isenção do IR para quem ganha até R$ 5 mil", ["PL 1087/2025"], "plenario-senado");
+      expect(relateToKnown(senate, [known({})], NOW)).toMatchObject({ relation: "update", event: { id: "e1" } });
+      // Without a shared identifier, a similar headline about another decision is a new matter, not a guess.
+      expect(relateToKnown({ ...senate, identifiers: [] }, [known({})], NOW)).toBeNull();
+    });
+
+    it("segue a publicação mais recente da matéria, de qualquer data, preferindo as publicadas", () => {
+      const sanction = news("Sancionada lei que isenta IR até R$ 5 mil", ["PL 1087/2025", "LEI 15270"], "sancao");
+      const old = known({ id: "e0", date: daysAgo(400), createdAt: daysAgo(380), identifiers: ["LEI 15270"], kind: "sancao" });
+      const senate = known({ id: "e2", date: daysAgo(1), createdAt: daysAgo(1), kind: "plenario-senado" });
+      const draft = known({ id: "e3", status: "DRAFT", date: daysAgo(0.5), createdAt: daysAgo(0.5), kind: "comissao-senado" });
+      expect(relateToKnown(sanction, [old, known({}), senate, draft], NOW)).toMatchObject({ relation: "update", event: { id: "e2" } });
+      // A matter covered long ago is followed, not repeated: the same kind of decision after the window is a new stage.
+      expect(relateToKnown({ ...sanction, identifiers: ["LEI 15270"] }, [old], NOW)).toMatchObject({ relation: "update", event: { id: "e0" } });
+    });
+
+    it("uma etapa anterior lida depois da seguinte não vira atualização dela", () => {
+      const pec = { identifiers: ["PEC 18/2025"], status: "PUBLISHED" };
+      const committee = news("CCJ do Senado aprova PEC da Segurança Pública", ["PEC 18/2025"], "comissao-senado", 7);
+      // Same search: the plenary vote of the same day, imported first because it scores higher.
+      const plenary = known({ ...pec, id: "p", title: "Senado aprova PEC da Segurança Pública em dois turnos", kind: "plenario-senado", date: NOW.getTime(), createdAt: NOW.getTime(), newsAt: NOW.getTime() - HOUR });
+      expect(relateToKnown(committee, [plenary], NOW)).toMatchObject({ relation: "superseded", event: { id: "p" } });
+      // Earlier search, hour of the news unknown: the usual order of the stages decides.
+      const imported = { ...plenary, createdAt: NOW.getTime() - 0.5 * HOUR, newsAt: null };
+      expect(relateToKnown(committee, [imported], NOW)).toMatchObject({ relation: "superseded" });
+      // News published after the event was created is later, whatever the stage.
+      expect(relateToKnown({ ...committee, at: NOW.getTime() }, [imported], NOW)).toMatchObject({ relation: "update", event: { id: "p" } });
+      // An event dated ahead of its creation (an election, a session) is scheduled, not a stage already reached.
+      const election = known({ id: "el", identifiers: ["ELEICOES 2026"], kind: OTHER_DECISION, date: daysAgo(-60), createdAt: daysAgo(200) });
+      expect(relateToKnown(news("TSE conclui apuração dos eleitos", ["ELEICOES 2026"], "judicial"), [election], NOW)).toMatchObject({ relation: "update", event: { id: "el" } });
+    });
   });
 });
 

@@ -10,6 +10,7 @@ import "dotenv/config";
 import { createHash } from "node:crypto";
 import { db, disconnectDb } from "../src/lib/db";
 import { checkEventPublication, type EventContent } from "../src/modules/events/content";
+import { refreshEventIdentifiers } from "../src/modules/events/ingest/matters";
 import { unverifiedQuotes, validateLessonForPublication } from "../src/modules/learning/content";
 import { checkSourceUrl } from "../src/modules/sources/url-policy";
 import { EVENT_LESSON_MOVES } from "./seed-data/event-lesson-moves";
@@ -184,6 +185,7 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
   const published: string[] = [];
   const held: string[] = [];
   const kept: string[] = [];
+  const seededIds: string[] = [];
   let moved = 0;
   let classified = 0;
   for (const event of EVENTS) {
@@ -193,6 +195,7 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
     const existing = await db.event.findUnique({ where: { slug: event.slug }, select: { id: true, content: true, publishedAt: true, status: true } });
     if (existing && keepExisting) {
       kept.push(event.slug);
+      seededIds.push(existing.id);
       const filled = await fillProcedure(existing.id, existing.content, event.content.procedure);
       if (filled !== existing.content) classified++;
       moved += await applyLessonMoves(existing.id, event.slug, filled, lessonIds);
@@ -213,6 +216,7 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
       ...(changed && status === "PUBLISHED" ? { lastReviewedAt: now, reviewedBy: REVIEWER } : {}),
     };
     const saved = existing ? await db.event.update({ where: { id: existing.id }, data }) : await db.event.create({ data: { slug: event.slug, ...data } });
+    seededIds.push(saved.id);
 
     const lessonLinks = event.lessons
       .map((l) => ({ lessonId: lessonIds.get(`${l.module}/${l.lesson}`), relation: l.relation }))
@@ -229,6 +233,8 @@ async function seedEvents(sourceIds: Map<string, string>, lessonIds: Map<string,
     (status === "PUBLISHED" ? published : held).push(event.slug);
     if (!check.publishable) console.warn(`  ! ${event.slug} mantido como rascunho: ${check.blocking.join(" ")}`);
   }
+  // Identifiers of the matter (bill, law, veto, court case, election), so that the automatic search links its next stages.
+  await refreshEventIdentifiers(seededIds);
   return { published, held, kept, moved, classified };
 }
 

@@ -10,15 +10,20 @@ import { eventContentSchema } from "../content";
 import { attachSourceToEvent, createEventDraft, evaluatePublication, publishEventAutomatically, slugify } from "../service";
 import { autoPublishProblems } from "./audit";
 import { NEWS_FEEDS, type NewsFeed } from "./feeds";
+import { AUTOMATIC_REVIEWER, decisionKind, indexMissingIdentifiers, loadKnownMatters, refreshEventIdentifiers, relateToKnown, type KnownMatter, type MatterNews } from "./matters";
 import { itemParagraphs, parseRss, type RssItem } from "./rss";
 import { isRunDue, latestSlot, readIngestionSettings, type IngestionSettings } from "./schedule";
-import { classifyThemes, extractIdentifiers, relevance, SAME_STORY_SIMILARITY, titleSimilarity } from "./select";
+import { classifyThemes, extractIdentifiers, relevance } from "./select";
+
+export { AUTOMATIC_REVIEWER };
 
 // Automatic search of official news (twice a day by default; see schedule.ts):
 // reads the feeds, keeps news about decisions, skips what the site already
 // covers, creates an approved source with the article paragraphs and an event
 // drafted by the AI from them, and publishes it only when the publication gate
 // and the extra checks in audit.ts pass. Otherwise the draft waits for review.
+// A new stage of a matter already covered becomes a new event linked to the
+// previous one (matters.ts).
 
 export type IngestionTrigger = "SCHEDULE" | "MANUAL" | "CLI";
 export type ItemDecision = "published" | "draft" | "duplicate" | "ignored" | "limit" | "found" | "error";
@@ -33,6 +38,9 @@ export type ItemReport = {
   reason?: string;
   eventId?: string;
   eventSlug?: string;
+  /** The earlier event this news updates (a new stage of the same matter). */
+  previousEventId?: string;
+  previousTitle?: string;
 };
 
 export type IngestionDetails = { items: ItemReport[]; feedErrors: Array<{ feed: string; error: string }> };
@@ -59,11 +67,8 @@ export type IngestionOptions = {
   dryRun?: boolean;
 };
 
-export const AUTOMATIC_REVIEWER = "Busca automática";
-
 const LOCK = "running";
 const STALE_AFTER_MS = 30 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_FEED_CHARS = 5_000_000;
 const MAX_EXCERPTS = 8;
@@ -71,9 +76,8 @@ const MAX_EXCERPT_CHARS = 1800;
 const MIN_TEXT_CHARS = 400;
 /** Drafts that fail the checks do not count toward the publication target, up to this many extra attempts. */
 const EXTRA_ATTEMPTS = 2;
-/** A shared bill or law number means the same story only within these days (later stages become new events). */
-const IDENTIFIER_WINDOW_DAYS = 4;
-const SIMILARITY_WINDOW_DAYS = 10;
+/** New stages of matters already published come before new matters of similar relevance. */
+const UPDATE_PRIORITY = 2;
 const MAX_REPORTED_ITEMS = 80;
 const USER_AGENT = "Polis/1.0 (educacao politica; leitura de noticias institucionais)";
 
@@ -87,9 +91,9 @@ type Candidate = {
   score: number;
   themes: string[];
   identifiers: string[];
+  /** Decision reported by the headline (matters.ts). */
+  kind: string;
 };
-
-type KnownEvent = { id: string; slug: string; title: string; when: number; identifiers: string[] };
 
 function describe(error: unknown): string {
   if (error instanceof Error) return (error.name === "TimeoutError" || error.name === "AbortError" ? "tempo esgotado" : error.message).slice(0, 200);
@@ -183,51 +187,12 @@ async function readFeeds(
         score: rel.score,
         themes: classifyThemes(item.title, paragraphs),
         identifiers: extractIdentifiers(item.title, paragraphs, now.getUTCFullYear()),
+        kind: decisionKind(item.title, feed.publisherKey === "camara" ? "CAMARA" : "SENADO"),
       });
     }
   }
   candidates.sort((a, b) => b.score - a.score || b.item.publishedAt!.getTime() - a.item.publishedAt!.getTime());
   return { checked, items, candidates, feedErrors };
-}
-
-/** Events from the last days, with the identifiers used to recognize the same story. */
-async function loadRecentEvents(now: Date): Promise<KnownEvent[]> {
-  const since = new Date(now.getTime() - SIMILARITY_WINDOW_DAYS * DAY_MS);
-  const events = await db.event.findMany({
-    where: { OR: [{ createdAt: { gte: since } }, { eventDate: { gte: since } }] },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      eventDate: true,
-      createdAt: true,
-      content: true,
-      sources: { select: { source: { select: { excerpts: { select: { text: true }, orderBy: { createdAt: "asc" }, take: 2 } } } } },
-    },
-  });
-  return events.map((event) => {
-    const content = eventContentSchema.safeParse(event.content);
-    // Opening paragraphs of the sources first: news name the bill or law there.
-    const lead = [...event.sources.flatMap((s) => s.source.excerpts.map((e) => e.text)), content.success ? content.data.summary.text : ""];
-    return {
-      id: event.id,
-      slug: event.slug,
-      title: event.title,
-      when: Math.max(event.eventDate.getTime(), event.createdAt.getTime()),
-      identifiers: extractIdentifiers(event.title, lead, now.getUTCFullYear()),
-    };
-  });
-}
-
-function sameStory(candidate: Candidate, known: KnownEvent[], now: Date): KnownEvent | null {
-  const identifierCutoff = now.getTime() - IDENTIFIER_WINDOW_DAYS * DAY_MS;
-  return (
-    known.find(
-      (event) =>
-        (event.when >= identifierCutoff && candidate.identifiers.some((id) => event.identifiers.includes(id))) ||
-        titleSimilarity(candidate.item.title, event.title) >= SAME_STORY_SIMILARITY,
-    ) ?? null
-  );
 }
 
 async function existingSource(url: string) {
@@ -274,8 +239,11 @@ async function createNewsSource(candidate: Candidate, excerpts: Array<{ locator:
 
 type ImportOutcome = { ok: true; eventId: string; slug: string; published: boolean; reason: string } | { ok: false; reason: string };
 
-/** Source + event + AI draft + checks. Until the draft is saved, failures are rolled back so the next search can retry the news. */
-async function importCandidate(candidate: Candidate, now: Date): Promise<ImportOutcome> {
+/**
+ * Source + event + AI draft + checks. Until the draft is saved, failures are rolled back so the next search can retry the news.
+ * A new stage of a matter already covered is linked to the event it updates (`previous`).
+ */
+async function importCandidate(candidate: Candidate, now: Date, previous: KnownMatter | null): Promise<ImportOutcome> {
   const excerpts = candidate.paragraphs.slice(0, MAX_EXCERPTS).map((text, index) => ({ locator: `Parágrafo ${index + 1}`, text: clip(text, MAX_EXCERPT_CHARS) }));
   let sourceId: string | null = null;
   let eventId: string | null = null;
@@ -291,8 +259,14 @@ async function importCandidate(candidate: Candidate, now: Date): Promise<ImportO
       title: clip(candidate.item.title, 200),
       eventDate: new Date(`${candidate.publishedOn}T12:00:00Z`),
       themes: candidate.themes,
-      editorNotes: `Criado pela busca automática em ${formatDate(now)} a partir de notícia institucional da ${candidate.feed.label} publicada em ${formatPartialDate(candidate.publishedOn)}. Declarações de parlamentares e autoridades são posições atribuídas, não fatos verificados.`,
+      editorNotes: [
+        `Criado pela busca automática em ${formatDate(now)} a partir de notícia institucional da ${candidate.feed.label} publicada em ${formatPartialDate(candidate.publishedOn)}. Declarações de parlamentares e autoridades são posições atribuídas, não fatos verificados.`,
+        previous ? `Nova etapa de matéria já coberta: atualiza “${clip(previous.title, 160)}”.` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
       origin: "AUTOMATIC",
+      previousEventId: previous?.id || null,
     });
     eventId = event.id;
     await attachSourceToEvent(event.id, sourceId);
@@ -306,6 +280,7 @@ async function importCandidate(candidate: Candidate, now: Date): Promise<ImportO
     await rollback();
     throw error;
   }
+  await refreshEventIdentifiers([event.id], now);
 
   const { event: saved, check } = await evaluatePublication(event.id);
   const content = eventContentSchema.parse(saved.content);
@@ -372,10 +347,32 @@ export async function executeIngestionRun(runId: string | null, options: Ingesti
     result.details.feedErrors.push(...read.feedErrors);
 
     const mode = options.dryRun ? "dry-run" : aiConfigured() ? "create" : "no-ai";
-    const known = await loadRecentEvents(now);
+    // Events from before the identifiers existed get them now (a simulated search only uses them in memory).
+    const computed = await indexMissingIdentifiers({ persist: !options.dryRun, now });
+    const known = await loadKnownMatters(
+      now,
+      read.candidates.flatMap((candidate) => candidate.identifiers),
+      options.dryRun ? computed : new Map(),
+    );
+    // New stages of matters already published come first, so the site follows what it has started to cover.
+    const newsOf = (candidate: Candidate): MatterNews => ({
+      title: candidate.item.title,
+      identifiers: candidate.identifiers,
+      kind: candidate.kind,
+      at: candidate.item.publishedAt!.getTime(),
+      day: candidate.publishedOn,
+    });
+    const priority = (candidate: Candidate) => {
+      const related = relateToKnown(newsOf(candidate), known, now);
+      return candidate.score + (related?.relation === "update" && related.event.status === "PUBLISHED" ? UPDATE_PRIORITY : 0);
+    };
+    const ordered = read.candidates
+      .map((candidate) => ({ candidate, priority: priority(candidate) }))
+      .sort((a, b) => b.priority - a.priority || b.candidate.item.publishedAt!.getTime() - a.candidate.item.publishedAt!.getTime())
+      .map(({ candidate }) => candidate);
     let attempts = 0;
     let itemErrors = 0;
-    for (const candidate of read.candidates) {
+    for (const candidate of ordered) {
       const report: ItemReport = {
         feed: candidate.feed.label,
         title: clip(candidate.item.title, 300),
@@ -390,34 +387,59 @@ export async function executeIngestionRun(runId: string | null, options: Ingesti
         result.details.items.push({ ...report, decision: "duplicate", reason: event ? `já importada em “${clip(event.title, 80)}”` : "já cadastrada como fonte", eventId: event?.id, eventSlug: event?.slug });
         continue;
       }
-      const same = sameStory(candidate, known, now);
-      if (same) {
-        result.details.items.push({ ...report, decision: "duplicate", reason: `mesmo assunto de “${clip(same.title, 80)}”`, eventId: same.id || undefined, eventSlug: same.slug || undefined });
+      const related = relateToKnown(newsOf(candidate), known, now);
+      if (related?.relation === "duplicate" || related?.relation === "superseded") {
+        const covered = related.event;
+        const reason = related.relation === "duplicate" ? `mesma decisão de “${clip(covered.title, 80)}”` : `etapa já superada por “${clip(covered.title, 80)}”`;
+        result.details.items.push({ ...report, decision: "duplicate", reason, eventId: covered.id || undefined, eventSlug: covered.slug || undefined });
         continue;
       }
+      const previous = related?.relation === "update" ? related.event : null;
+      const follows = previous ? { previousEventId: previous.id || undefined, previousTitle: clip(previous.title, 160) } : {};
+      const update = previous ? `nova etapa de “${clip(previous.title, 80)}”` : null;
       const limitReached = mode === "create" ? result.published >= settings.maxPublished || attempts >= settings.maxPublished + EXTRA_ATTEMPTS : attempts >= settings.maxPublished;
       if (limitReached) {
-        result.details.items.push({ ...report, decision: "limit", reason: "limite desta busca atingido; pode entrar na próxima" });
+        result.details.items.push({ ...report, ...follows, decision: "limit", reason: "limite desta busca atingido; pode entrar na próxima" });
         continue;
       }
       attempts++;
+      const remember = (id: string, slug: string, status: string) =>
+        known.push({
+          id,
+          slug,
+          title: candidate.item.title,
+          status,
+          date: new Date(`${candidate.publishedOn}T12:00:00Z`).getTime(),
+          createdAt: now.getTime(),
+          newsAt: candidate.item.publishedAt!.getTime(),
+          identifiers: candidate.identifiers,
+          kind: candidate.kind,
+        });
       if (mode !== "create") {
-        known.push({ id: "", slug: "", title: candidate.item.title, when: now.getTime(), identifiers: candidate.identifiers });
-        result.details.items.push({ ...report, decision: "found", reason: mode === "dry-run" ? "seria importada" : "não criada: IA não configurada" });
+        remember("", "", "DRAFT");
+        const found = mode === "dry-run" ? "seria importada" : "não criada: IA não configurada";
+        result.details.items.push({ ...report, ...follows, decision: "found", reason: update ? `${found} como ${update}` : found });
         continue;
       }
       try {
-        const outcome = await importCandidate(candidate, now);
+        const outcome = await importCandidate(candidate, now, previous);
         if (!outcome.ok) {
           itemErrors++;
-          result.details.items.push({ ...report, decision: "error", reason: `${outcome.reason} Nada foi gravado; a próxima busca tenta de novo.` });
+          result.details.items.push({ ...report, ...follows, decision: "error", reason: `${outcome.reason} Nada foi gravado; a próxima busca tenta de novo.` });
           continue;
         }
         result.created++;
         if (outcome.published) result.published++;
         else result.drafts++;
-        known.push({ id: outcome.eventId, slug: outcome.slug, title: candidate.item.title, when: now.getTime(), identifiers: candidate.identifiers });
-        result.details.items.push({ ...report, decision: outcome.published ? "published" : "draft", reason: outcome.reason, eventId: outcome.eventId, eventSlug: outcome.slug });
+        remember(outcome.eventId, outcome.slug, outcome.published ? "PUBLISHED" : "DRAFT");
+        result.details.items.push({
+          ...report,
+          ...follows,
+          decision: outcome.published ? "published" : "draft",
+          reason: update ? `${update}: ${outcome.reason}` : outcome.reason,
+          eventId: outcome.eventId,
+          eventSlug: outcome.slug,
+        });
       } catch (error) {
         itemErrors++;
         logger.error("events.ingest.item_failed", { feed: candidate.feed.key, error: error instanceof Error ? error : undefined });

@@ -261,6 +261,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             <EventTimeline
               events={events.map((event) => {
                 const content = eventContentSchema.safeParse(event.content);
+                const previous = event.previousEvent;
                 return {
                   slug: event.slug,
                   title: event.title,
@@ -270,6 +271,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                   summary: content.success ? content.data.summary.text : "",
                   updatedAt: event.lastReviewedAt ?? event.updatedAt,
                   aiAssisted: event.aiAssisted,
+                  previous: previous && previous.status === "PUBLISHED" && !previous.isDemo ? { slug: previous.slug, title: previous.title } : null,
+                  next: event.nextEvents[0] ?? null,
                 };
               })}
             />

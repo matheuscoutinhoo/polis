@@ -15,10 +15,19 @@ export function normalize(value: string): string {
 
 type Rule = { pattern: RegExp; points: number; reason: string };
 
+// Elected officials taking office ("posse de armas" is not one of them).
+const TAKES_ELECTED_OFFICE =
+  /\b(presidente|vice|governador\w*|deputad[oa]s?|senador\w*|prefeit[oa]s?|vereador\w*|eleit[oa]s?|parlamentares)\b.{0,40}\b(toma|tomam|tomou|tomaram) posse\b|\b(toma|tomam|tomou|tomaram) posse\b.{0,40}\b(mandato|legislatura)\b|\bposse d[oa]s? (presidente|governador\w*|eleit[oa]s?|deputad[oa]s|senador\w*|prefeit[oa]s?|vereador\w*)\b|\bempossad[oa]s?\b/;
+
+/** "Vai à sanção", "segue para promulgação", "será promulgada": the final vote of a bill, not its sanction or promulgation (normalized text). */
+export const FINAL_VOTE = /\b(vai|vao|segue|seguem) (a|para) (sancao|promulgacao)\b|\b(sera|serao|vai ser|vao ser) (sancionad|promulgad)\w*/;
+
 const TITLE_RULES: Rule[] = [
   { pattern: /\b(sancion\w*|promulg\w*)/, points: 6, reason: "sanção ou promulgação" },
   { pattern: /(^lei\b|\bnova lei\b|\bpublicad[ao]s?\b|\bentra em vigor\b|\bpassa a valer\b)/, points: 5, reason: "lei publicada ou em vigor" },
   { pattern: /\b(vetos?|vetad[ao]s?|veta)\b/, points: 5, reason: "veto" },
+  // "Vai à sanção projeto que...": how the Agência Senado reports the final approval of a bill.
+  { pattern: /\b(vai|vao|segue|seguem) (a|para) (sancao|promulgacao)\b/, points: 5, reason: "aprovação final, segue para sanção" },
   {
     pattern: /\b(senado|camara|plenario|congresso|deputados|senadores)\b.{0,40}\b(aprova|aprovam|rejeita|rejeitam|derruba|derrubam|mantem|conclui|concluem)\b/,
     points: 5,
@@ -32,6 +41,13 @@ const TITLE_RULES: Rule[] = [
   { pattern: /\b(aprova|aprovam|aprovad[ao]s?|rejeita|rejeitam|rejeitad[ao]s?)\b/, points: 3, reason: "aprovação ou rejeição" },
   { pattern: /\b(medida provisoria|mp|pec|proposta de emenda|reforma)\b/, points: 2, reason: "proposta de grande alcance" },
   { pattern: /\b(orcamento|ldo|loa)\b/, points: 1, reason: "orçamento" },
+  // The last steps of an election: the electoral court certifies the elected, who then take office.
+  {
+    pattern: /\bdiplomacao\b|\bdiplomad[oa]s?\b|\b(tse|tre|justica eleitoral)\b.{0,40}\bdiplom\w*|\bdiplom\w*.{0,40}\b(tse|tre|justica eleitoral|eleit[oa]s?)\b/,
+    points: 5,
+    reason: "diplomação dos eleitos",
+  },
+  { pattern: TAKES_ELECTED_OFFICE, points: 5, reason: "posse de eleitos" },
 ];
 
 const AGENDA = /\b(participe|debate|debatem|discute|discutem|audiencia|seminario|sessao solene|homenage\w*|lanca|lancamento|celebra|comemora|palestra|webinar|inscricoes|ao vivo|assista|ouca|agenda)\b/;
@@ -118,6 +134,17 @@ const BILL_KIND: Array<[RegExp, string]> = [
 const BILL =
   /\b(projeto de lei complementar|projeto de lei do congresso nacional|projeto de lei|proposta de emenda a constituicao|projeto de decreto legislativo|medida provisoria|plp|pln|pdl|pec|mpv|mp|pl)\b\s*(?:\([a-z]+\)\s*)?(?:n[o.º°]+\s*)?(\d{1,3}(?:\.\d{3})+|\d+)\s*\/\s*(\d{4}|\d{2})\b/g;
 const LAW = /\blei\s*(?:complementar\s*)?(?:n[o.º°]+\s*)?(\d{1,2}\.\d{3}|\d{4,5})\b/;
+const VETO = /\b(?:vetos?|vet)\s*(?:(?:parcial|total)\s*)?(?:n[o.º°]+\s*)?(\d{1,3})\s*\/\s*(\d{4}|\d{2})\b/g;
+// Constitutional cases in the STF, alone or listed ("ADIs 7912, 7914 e 7917"); later items need 3+ digits, so "e 30 deputados" is not a case.
+const COURT_CASE = /\b(adi|adc|adpf|ado)s?\s*(?:n[o.º°]+\s*)?((?:\d{1,2}\.\d{3}|\d{1,5})(?:\s*(?:,|\be\b)\s*(?:\d{1,2}\.\d{3}|\d{3,5}))*)/g;
+const ELECTION = /\beleic(?:ao|oes)\s+(?:gerais\s+|municipais\s+)?(?:de\s+)?(\d{4})\b/;
+// Headlines about a law itself (sanction, veto, regulation, court ruling): the law in the opening paragraphs is the subject.
+const ABOUT_A_LAW = /\b(sancion\w*|promulg\w*|publicad[ao]|nova lei|vetos?|vetad\w*|regulament\w*|stf|supremo)\b|^lei\b/;
+// Headlines about the steps of an election (results, certification, taking office): the election named in the opening paragraphs is the subject.
+const ELECTION_STEP = /\b(diplom\w*|apurac\w*|eleit[oa]s?)\b|\b(primeiro|segundo) turno\b/;
+// Votes and proposals ("aprova em primeiro turno PEC..."): an election they mention is context, not their matter.
+const LEGISLATIVE = /\b(aprova\w*|vota\w*|rejeita\w*|pec|projetos?|propostas?|plenario|comiss(?:ao|oes))\b/;
+const ELECTION_ID = /^ELEICOES /;
 
 function fullYear(raw: string, reference: number): number {
   if (raw.length === 4) return Number(raw);
@@ -125,22 +152,46 @@ function fullYear(raw: string, reference: number): number {
   return short <= (reference % 100) + 1 ? 2000 + short : 1900 + short;
 }
 
+/** Bills (PL, PLP, PLN, PEC, PDL, MP), vetoes and constitutional cases named in a normalized text: the numbered steps of a matter. */
+export function matterNumbers(text: string, referenceYear: number): string[] {
+  const ids = new Set<string>();
+  for (const match of text.matchAll(BILL)) {
+    const kind = BILL_KIND.find(([pattern]) => pattern.test(match[1]))?.[1];
+    if (kind) ids.add(`${kind} ${Number(match[2].replace(/\./g, ""))}/${fullYear(match[3], referenceYear)}`);
+  }
+  for (const match of text.matchAll(VETO)) ids.add(`VET ${Number(match[1])}/${fullYear(match[2], referenceYear)}`);
+  for (const match of text.matchAll(COURT_CASE)) {
+    for (const number of match[2].split(/\s*(?:,|\be\b)\s*/)) if (number) ids.add(`${match[1].toUpperCase()} ${Number(number.replace(/\./g, ""))}`);
+  }
+  return [...ids];
+}
+
+/** An election is the matter only when no bill, law, veto or case is: otherwise it is context of the news. */
+export function withoutContextElections(ids: Iterable<string>): string[] {
+  const all = [...new Set(ids)];
+  const matter = all.filter((id) => !ELECTION_ID.test(id));
+  return matter.length ? matter : all;
+}
+
 /**
- * Identifiers of the matter in the news: bills (PL, PLP, PLN, PEC, PDL, MP) in the
- * title or opening paragraphs, and the new law number in news about a sanction
- * or publication. Laws only cited as context are ignored.
+ * Identifiers of the matter in the news: bills, vetoes and constitutional cases
+ * in the title or opening paragraphs; the law when the headline is about it
+ * (sanction, publication, veto, regulation, court ruling); the election when
+ * the headline is about it or its steps. Laws and elections only cited as
+ * context are ignored.
  */
 export function extractIdentifiers(title: string, paragraphs: string[], referenceYear: number): string[] {
   const t = normalize(title);
   const lead = normalize(paragraphs.slice(0, 3).join(" "));
-  const ids = new Set<string>();
-  for (const match of `${t} ${lead}`.matchAll(BILL)) {
-    const kind = BILL_KIND.find(([pattern]) => pattern.test(match[1]))?.[1];
-    if (kind) ids.add(`${kind} ${Number(match[2].replace(/\./g, ""))}/${fullYear(match[3], referenceYear)}`);
-  }
-  const law = LAW.exec(t) ?? (/\b(sancion\w*|promulg\w*|publicad[ao]|nova lei)\b|^lei\b/.test(t) ? LAW.exec(normalize(paragraphs.slice(0, 2).join(" "))) : null);
+  const ids = new Set(matterNumbers(`${t} ${lead}`, referenceYear));
+  // "Segue para promulgação" announces a vote, not a law: the laws in its opening paragraphs are context.
+  const law = LAW.exec(t) ?? (ABOUT_A_LAW.test(t.replace(FINAL_VOTE, " ")) ? LAW.exec(normalize(paragraphs.slice(0, 2).join(" "))) : null);
   if (law) ids.add(`LEI ${Number(law[1].replace(/\./g, ""))}`);
-  return [...ids];
+  if (!LEGISLATIVE.test(t)) {
+    const election = ELECTION.exec(t) ?? (ELECTION_STEP.test(t) || TAKES_ELECTED_OFFICE.test(t) ? ELECTION.exec(lead) : null);
+    if (election) ids.add(`ELEICOES ${election[1]}`);
+  }
+  return withoutContextElections(ids);
 }
 
 // Generic words of legislative headlines are ignored so that similarity reflects the subject.

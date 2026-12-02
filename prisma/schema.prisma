@@ -461,6 +461,13 @@ model Event {
   reviewedBy     String?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
+  // Earlier event about the same matter that this one updates: each new stage is a new post, linked to the previous one.
+  previousEventId String?
+  previousEvent   Event?    @relation("EventUpdates", fields: [previousEventId], references: [id], onDelete: SetNull)
+  nextEvents      Event[]   @relation("EventUpdates")
+  // Identifiers of the matter ("PL 1087/2025", "LEI 15270", "VET 32/2025", "ADI 7912", "ELEICOES 2026"), used to recognize updates; null date = not computed yet.
+  identifiers     String[]  @default([])
+  identifiersAt   DateTime?
 
   sources EventSource[]
   lessons EventLesson[]
@@ -468,6 +475,8 @@ model Event {
   topics  Topic[]
 
   @@index([status, eventDate])
+  @@index([previousEventId])
+  @@index([identifiers], type: Gin)
   @@map("events")
 }
 

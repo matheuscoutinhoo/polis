@@ -8,6 +8,7 @@ import { FlagContent } from "@/components/learning/flag-content";
 import { ArgumentComparison } from "@/components/polis/argument-comparison";
 import { CitationLinks, EvidenceBlock } from "@/components/polis/evidence-block";
 import { ProcessCard } from "@/components/polis/event-process";
+import { EventThread, NewerUpdateNotice, PreviousUpdateLine } from "@/components/polis/event-thread";
 import { ImpactMechanism, AiAssistedNote } from "@/components/polis/events";
 import { Badge } from "@/components/ui/badge";
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -17,7 +18,7 @@ import { getContentUser } from "@/lib/session";
 import { localDate } from "@/lib/zoned-time";
 import { aiConfigured } from "@/modules/ai/provider";
 import { describeProcess, legalRefsOf } from "@/modules/events/procedure";
-import { getLegalPassages, getPublishedEvent } from "@/modules/events/service";
+import { getEventThread, getLegalPassages, getPublishedEvent } from "@/modules/events/service";
 import { THEME_LABEL } from "@/modules/events/themes";
 
 type Params = Promise<{ slug: string }>;
@@ -54,12 +55,19 @@ export default async function EventPage({ params }: { params: Params }) {
   const c = event.content;
   const sources = event.sources.map((s) => s.source);
   const path = `/acontecimentos/${slug}`;
+  // Posts about the same matter: this one may update an earlier post and be updated by later ones.
+  const thread = await getEventThread(event.id);
+  const position = thread.findIndex((item) => item.id === event.id);
+  const previous = position > 0 ? thread[position - 1] : null;
+  const later = position >= 0 ? thread.length - 1 - position : 0;
+  const newest = later > 0 ? thread[thread.length - 1] : null;
 
   const header = (
     <>
       <Link href="/acontecimentos" className="text-link inline-flex items-center gap-1.5 text-meta">
         <Icon name="arrowLeft" size={16} /> Acontecimentos
       </Link>
+      {newest ? <NewerUpdateNotice newest={newest} later={later} /> : null}
       <div className="mt-6 flex flex-wrap gap-2">
         {event.themes.map((theme) => (
           <Badge key={theme} tone="blue">
@@ -67,8 +75,14 @@ export default async function EventPage({ params }: { params: Params }) {
           </Badge>
         ))}
         <Badge tone="neutral">{event.statusLabel}</Badge>
+        {previous ? (
+          <Badge tone="lilac">
+            <Icon name="history" size={14} /> Atualização
+          </Badge>
+        ) : null}
       </div>
       <h1 className="mt-3 font-serif text-[2rem] font-semibold leading-tight md:text-[2.5rem] md:leading-[3rem]">{event.title}</h1>
+      {previous ? <PreviousUpdateLine previous={previous} /> : null}
       <dl className="mt-4 grid gap-x-6 gap-y-1 text-meta text-ink-soft sm:grid-cols-3">
         <div>
           <dt className="font-semibold text-ink">Data do acontecimento</dt>
@@ -149,6 +163,15 @@ export default async function EventPage({ params }: { params: Params }) {
             {cite(c.summary.sources)}
           </p>
         </Section>
+
+        {thread.length ? (
+          <Section id="acompanhamento" icon="history" tone="lilac" title="Acompanhamento desta matéria">
+            <p className="max-w-3xl text-body text-ink-soft">
+              Cada nova etapa é publicada como um novo acontecimento, ligado ao anterior. Os anteriores continuam como foram publicados, com a situação na data de cada um.
+            </p>
+            <EventThread thread={thread} currentId={event.id} />
+          </Section>
+        ) : null}
 
         <Section id="situacao" icon="route" tone="blue" title="Situação atual e próximos passos">
           <ProcessCard view={process} status={c.status} cite={cite} passages={passages} />

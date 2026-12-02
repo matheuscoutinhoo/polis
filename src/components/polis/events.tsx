@@ -5,7 +5,21 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { cn, formatDate } from "@/lib/format";
 import { THEME_LABEL } from "@/modules/events/themes";
 
-type TimelineEvent = { slug: string; title: string; eventDate: Date; themes: string[]; statusLabel: string; summary: string; updatedAt: Date; aiAssisted: boolean };
+type ChainLink = { slug: string; title: string };
+type TimelineEvent = {
+  slug: string;
+  title: string;
+  eventDate: Date;
+  themes: string[];
+  statusLabel: string;
+  summary: string;
+  updatedAt: Date;
+  aiAssisted: boolean;
+  /** Earlier post this event updates (a new stage of the same matter). */
+  previous?: ChainLink | null;
+  /** Later post that updates this one. */
+  next?: (ChainLink & { eventDate: Date }) | null;
+};
 
 /** Discreet disclosure for analyses drafted with AI support, shown at the end of the content. */
 export function AiAssistedNote({ className }: { className?: string }) {
@@ -41,6 +55,11 @@ export function EventTimeline({ events }: { events: TimelineEvent[] }) {
                 </Badge>
               ))}
               <Badge tone="neutral">{event.statusLabel}</Badge>
+              {event.previous ? (
+                <Badge tone="lilac">
+                  <Icon name="history" size={14} /> Atualização
+                </Badge>
+              ) : null}
             </div>
             <h2 className="mt-2 text-h3 font-semibold">
               <Link href={`/acontecimentos/${event.slug}`} className="hover:text-action-hover focus-visible:outline-none focus-visible:underline">
@@ -48,6 +67,32 @@ export function EventTimeline({ events }: { events: TimelineEvent[] }) {
               </Link>
             </h2>
             <p className="mt-2 max-w-3xl text-body text-ink-soft">{event.summary}</p>
+            {event.previous || event.next ? (
+              <ul className="mt-3 flex max-w-3xl flex-col gap-1.5 text-meta" aria-label="Outras publicações desta matéria">
+                {event.previous ? (
+                  <li className="flex items-start gap-2 border-l-4 border-lilac-ink/40 pl-3 text-ink-soft">
+                    <Icon name="history" size={16} className="mt-0.5 flex-none text-lilac-ink" />
+                    <span>
+                      <span className="font-semibold text-lilac-ink">Atualiza </span>
+                      <Link href={`/acontecimentos/${event.previous.slug}`} className="text-link">
+                        {event.previous.title}
+                      </Link>
+                    </span>
+                  </li>
+                ) : null}
+                {event.next ? (
+                  <li className="flex items-start gap-2 border-l-4 border-blue-ink/40 pl-3 text-ink-soft">
+                    <Icon name="arrowRight" size={16} className="mt-0.5 flex-none text-blue-ink" />
+                    <span>
+                      <span className="font-semibold text-blue-ink">Atualizado em {formatDate(event.next.eventDate)} por </span>
+                      <Link href={`/acontecimentos/${event.next.slug}`} className="text-link">
+                        {event.next.title}
+                      </Link>
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            ) : null}
             <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
               <Link href={`/acontecimentos/${event.slug}`} className="text-link inline-flex items-center gap-1.5">
                 Entender este acontecimento <Icon name="arrowRight" size={16} />

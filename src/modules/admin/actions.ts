@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/lib/session";
 import { generateEventDraft, type DraftResult } from "@/modules/ai/event-draft";
 import { eventContentSchema } from "@/modules/events/content";
+import { refreshEventIdentifiers } from "@/modules/events/ingest/matters";
 import { executeIngestionRun, startIngestionRun } from "@/modules/events/ingest/service";
 import {
   attachSourceToEvent,
@@ -16,6 +17,7 @@ import {
   linkLessonToEvent,
   publishEvent,
   saveEventContent,
+  setPreviousEvent,
   unlinkLessonFromEvent,
   unpublishEvent,
 } from "@/modules/events/service";
@@ -124,6 +126,8 @@ export async function saveEventAction(payload: unknown): Promise<AdminState> {
 export async function generateDraftAction(eventId: string): Promise<DraftResult> {
   await requireAdmin();
   const result = await generateEventDraft(eventId);
+  // The new draft may name the matter (bill, law, veto) differently: the search links its next stages by these identifiers.
+  if (result.ok) await refreshEventIdentifiers([eventId]);
   revalidatePath(`/admin/acontecimentos/${eventId}`);
   return result;
 }
@@ -178,6 +182,20 @@ export async function unlinkLessonAction(formData: FormData) {
   const eventId = String(formData.get("eventId") ?? "");
   await unlinkLessonFromEvent(eventId, String(formData.get("lessonId") ?? ""));
   revalidatePath(`/admin/acontecimentos/${eventId}`);
+}
+
+export async function linkPreviousEventAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  await requireAdmin();
+  const eventId = String(formData.get("eventId") ?? "");
+  const previousId = String(formData.get("previousEventId") ?? "") || null;
+  try {
+    await setPreviousEvent(eventId, previousId);
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/acontecimentos/${eventId}`);
+  revalidatePath("/acontecimentos", "layout");
+  return { ok: true, message: previousId ? "Vínculo salvo: as duas páginas passam a mostrar a sequência." : "Vínculo removido." };
 }
 
 /** Starts a search of official news now; it runs after the response (it can take minutes). */

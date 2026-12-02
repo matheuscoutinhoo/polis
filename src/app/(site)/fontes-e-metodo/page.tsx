@@ -97,6 +97,12 @@ function EditorialPolicy() {
           sustenta; não são previsões sobre o resultado. Quando não há rito com etapas fixas, a página diz por que não aponta passos exatos.
         </li>
         <li>
+          <strong>Atualizações ligadas.</strong> Quando uma matéria já publicada avança (aprovação na outra Casa, sanção, veto, decisão judicial, diplomação ou posse), a nova
+          etapa é publicada como um novo acontecimento, ligado ao anterior. O anterior não é reescrito: mantém a situação na data em que foi publicado e indica a atualização
+          mais recente, e cada página mostra a sequência de publicações da matéria. Uma etapa que a matéria já superou, noticiada depois da seguinte, não é publicada como
+          atualização.
+        </li>
+        <li>
           <strong>Lacunas declaradas.</strong> Quando o acervo não cobre um tema, a Polis registra a lacuna em vez de preencher com conhecimento não referenciado.
         </li>
         <li>
@@ -423,7 +429,8 @@ export default async function SourcesAndMethodPage() {
             <li>Textos de fontes e perguntas de usuários são tratados como dados, nunca como instruções. Respostas da IA são sempre identificadas como tal.</li>
             <li>
               Duas vezes por dia, uma busca automática lê as notícias oficiais da Agência Senado e da Agência Câmara e seleciona decisões (aprovações, sanções, vetos), deixando
-              de fora leis simbólicas, como homenagens e datas comemorativas. A IA
+              de fora leis simbólicas, como homenagens e datas comemorativas. A mesma decisão noticiada pelas duas agências entra uma vez só; uma nova etapa de uma matéria já
+              publicada entra como atualização ligada ao acontecimento anterior. A IA
               prepara a análise só com o texto da notícia e indica o rito e a etapa em que o acontecimento está (os próximos passos exibidos vêm das regras do rito, não da IA);
               ela é publicada sem revisão prévia apenas se passar no portão de evidências e em verificações extras: fato central
               confirmado, nenhum número ou data ausente da notícia, nenhuma referência inventada e nenhuma recomendação. O que não passa fica como rascunho para revisão humana, e
